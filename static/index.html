@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Attendance Bot AI</title>
+<link rel="manifest" href="/manifest.json" />
+<meta name="theme-color" content="#3b82f6" />
+<style>
+:root{color-scheme:light;--text:#14213d;--mute:#53627c;--blue:#2563eb;--line:#ffffffb3}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+html{background:#eaf4ff}
+body{color:var(--text);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;min-height:100vh;padding:calc(16px + env(safe-area-inset-top)) 16px calc(96px + env(safe-area-inset-bottom));-webkit-tap-highlight-color:transparent}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(circle at 5% 8%,#5cc8ff 0,transparent 42%),radial-gradient(circle at 100% 22%,#ff9ec4 0,transparent 40%),radial-gradient(circle at 10% 75%,#ffd36e 0,transparent 42%),radial-gradient(circle at 90% 95%,#72e6b5 0,transparent 45%),#eaf4ff}
+main{max-width:520px;margin:auto;display:grid;gap:20px}
+.card,.empty,.tabs,#toast{background:#ffffff73;border:1px solid var(--line);backdrop-filter:blur(24px) saturate(160%);-webkit-backdrop-filter:blur(24px) saturate(160%);box-shadow:0 8px 32px #2b4a7a1a}
+.card{border-radius:24px;padding:18px;min-width:0}
+h1{font-size:1.1rem;font-weight:650}
+h2{font-size:1.15rem;font-weight:650}
+.mute{color:var(--mute);font-size:.86rem}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.hero{display:flex;align-items:center;justify-content:space-between;margin-top:16px}
+.clock{font-size:clamp(3rem,16vw,4.2rem);font-weight:250;letter-spacing:-.04em;line-height:1.1;font-variant-numeric:tabular-nums}
+.ring{--p:0;flex:none;width:76px;height:76px;border-radius:50%;display:grid;place-items:center;text-align:center;line-height:1.2;font-weight:650;background:radial-gradient(closest-side,#fffffff0 82%,transparent 84%),conic-gradient(var(--blue) calc(var(--p)*1%),#ffffffb3 0)}
+.ring small{display:block;font-size:.66rem;font-weight:400;color:var(--mute)}
+.pill{font-size:.78rem;color:var(--mute);background:#ffffff80;border-radius:99px;padding:3px 11px}
+.pill.on{color:#11643a;background:#d5f8e4}
+button{font-weight:600;font-size:.84rem;font-family:inherit;color:var(--text);background:#ffffff99;border:1px solid var(--line);border-radius:14px;min-height:44px;padding:8px 12px;cursor:pointer;transition:background .2s,transform .12s}
+button:hover:not(:disabled){background:#fff}
+button:active:not(:disabled){transform:scale(.97)}
+button:disabled{opacity:.5;cursor:not-allowed}
+button.primary,.tabs button[aria-selected=true]{background:var(--blue);color:#fff}
+button.primary:hover:not(:disabled){background:#1d4ed8}
+:focus-visible,.drop:focus-within{outline:2px solid var(--blue);outline-offset:2px}
+.actions,.marks{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:16px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;border-radius:18px;padding:4px;margin:12px 0}
+.tabs button{background:none;border:0}
+.list{display:grid;gap:12px}
+.class[data-status=Present]{background:#c9f7ddb3}
+.class[data-status=Absent]{background:#ffd9ddb3}
+.class[data-status=Cancelled]{background:#e1e7f0b3}
+.head{display:flex;gap:14px;align-items:center}
+.time{font-size:1.15rem;font-weight:400;min-width:56px;font-variant-numeric:tabular-nums}
+.subject{font-weight:650;font-size:1.05rem;overflow-wrap:anywhere}
+.badge{display:inline-block;font-size:.73rem;border-radius:99px;padding:1px 9px;background:#dbeafe;color:#1e40af}
+.badge.lab{background:#f3e8ff;color:#6b21a8}
+.marks [data-v=Present]{background:#c9f7ddcc;color:#11643a}
+.marks [data-v=Absent]{background:#ffd9ddcc;color:#9f1239}
+.marks [data-v=Cancelled]{background:#e1e7f0cc;color:#475569}
+.logged{margin-top:14px;font-weight:600}
+.week h3{font-size:.95rem;margin-bottom:8px}
+.week .item{display:flex;gap:12px;padding:10px 0;border-top:1px solid #14213d14}
+.week .item div:nth-child(2){flex:1;min-width:0}
+.empty{text-align:center;padding:30px 16px;border-radius:24px;color:var(--mute)}
+.empty.error{color:#9f1239}
+.empty button{margin-top:12px}
+.drop{position:relative;overflow:hidden;display:block;text-align:center;border:1.5px dashed #2563eb66;border-radius:18px;background:#ffffff59;padding:30px 12px;margin:14px 0;cursor:pointer}
+.drop.over{border-color:var(--blue);background:#dbeafecc}
+.drop input{position:absolute;opacity:0;width:1px;height:1px}
+.drop img{max-width:100%;max-height:220px;border-radius:12px;display:block;margin:0 auto 8px}
+#parse{width:100%}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid #fff6;border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;vertical-align:-2px;margin-right:8px}
+@keyframes spin{to{transform:rotate(360deg)}}
+#result{margin-top:10px;color:#11643a;font-size:.86rem;overflow-wrap:anywhere}
+#toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translate(-50%,160%);visibility:hidden;width:max-content;max-width:calc(100% - 28px);padding:11px 18px;border-radius:24px;background:#ffffffe6;transition:.25s;z-index:9}
+#toast.show{transform:translate(-50%,0);visibility:visible}
+#toast.success{background:#d5f8e4}
+#toast.error{background:#ffe0e3;color:#9f1239}
+@media(max-width:380px){.actions{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}.spin{animation-duration:2s}}
+</style>
+</head>
+<body>
+<main>
+  <header class="card">
+    <div class="row">
+      <h1>Attendance Bot AI</h1>
+      <span id="pushPill" class="pill" role="status">Checking…</span>
+    </div>
+    <div class="hero">
+      <div id="clock" class="clock">--:--</div>
+      <div id="ring" class="ring" role="img" aria-label="Classes logged today"><div><span id="ringText">0/0</span><small>logged</small></div></div>
+    </div>
+    <div id="day" class="mute">Loading schedule…</div>
+    <div class="actions">
+      <button id="enable" class="primary">Enable Notifications</button>
+      <button id="test">Send Test Push</button>
+      <button id="sheet" disabled>Open Sheet</button>
+    </div>
+  </header>
+
+  <section aria-label="Schedule">
+    <div class="row">
+      <h2>Schedule</h2>
+      <button id="refresh">Refresh</button>
+    </div>
+    <div class="tabs" role="tablist">
+      <button id="tabToday" role="tab" aria-selected="true" aria-controls="today">Today</button>
+      <button id="tabWeek" role="tab" aria-selected="false" aria-controls="week">Full Week</button>
+    </div>
+    <div id="scheduleError" class="empty error" role="alert" hidden></div>
+    <div id="today" class="list" role="tabpanel" aria-labelledby="tabToday"></div>
+    <div id="week" class="list" role="tabpanel" aria-labelledby="tabWeek" hidden></div>
+  </section>
+
+  <section class="card">
+    <h2>AI timetable upload</h2>
+    <p class="mute">Add a clear photo of your timetable. Saving it updates your schedule.</p>
+    <label class="drop" id="drop">
+      <input type="file" id="file" accept="image/*">
+      <img id="preview" alt="Selected timetable preview" hidden>
+      <span id="dropText">Tap to choose or drop an image here</span>
+    </label>
+    <button id="parse" class="primary" disabled>Parse &amp; Save Timetable</button>
+    <div id="result" role="status"></div>
+  </section>
+</main>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const DAYS = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text != null) node.textContent = text;
+  return node;
+}
+
+let toastTimer;
+function toast(message, type = '') {
+  clearTimeout(toastTimer);
+  const t = $('toast');
+  t.textContent = message;
+  t.className = 'show ' + type;
+  if (type !== 'loading') toastTimer = setTimeout(() => t.className = type, 4000);
+}
+
+async function api(url, options) {
+  let res;
+  try { res = await fetch(url, { cache: 'no-store', ...options }); }
+  catch { throw new Error('Cannot reach the server. Check your connection.'); }
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    const d = data && data.detail;
+    const msg = Array.isArray(d) ? d.map(x => x.msg).join(', ') : d;
+    throw new Error(msg || `Request failed (${res.status})`);
+  }
+  if (!data) throw new Error('The server returned an invalid response.');
+  return data;
+}
+
+async function busy(button, task) {
+  button.disabled = true;
+  try { await task(); }
+  catch (e) { toast(e.message, 'error'); }
+  finally { button.disabled = false; }
+}
+
+/* Config and push */
+let config = null;
+async function loadConfig() {
+  if (!config) config = await api('/api/config');
+  $('sheet').disabled = !config.sheet_url;
+  return config;
+}
+
+const pushSupported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+
+function setPush(active) {
+  $('pushPill').textContent = active ? 'Notifications Active' : 'Not Enabled';
+  $('pushPill').classList.toggle('on', active);
+}
+
+async function checkPush() {
+  try {
+    if (!pushSupported || Notification.permission !== 'granted') return setPush(false);
+    const reg = await navigator.serviceWorker.getRegistration('/');
+    setPush(!!(reg && await reg.pushManager.getSubscription()));
+  } catch { setPush(false); }
+}
+
+function toUint8Array(base64) {
+  const padded = base64 + '='.repeat((4 - base64.length % 4) % 4);
+  const raw = atob(padded.replace(/-/g, '+').replace(/_/g, '/'));
+  return Uint8Array.from(raw, c => c.charCodeAt(0));
+}
+
+$('enable').addEventListener('click', () => busy($('enable'), async () => {
+  if (!pushSupported) throw new Error('Push is not supported here. On iPhone, add this app to your Home Screen first.');
+  const permission = await Notification.requestPermission();
+  if (permission !== 'granted') throw new Error('Notifications are blocked or were not allowed. Check your browser settings.');
+  toast('Enabling notifications…', 'loading');
+  const { vapid_public_key } = await loadConfig();
+  if (!vapid_public_key) throw new Error('VAPID public key is missing on the server.');
+  await navigator.serviceWorker.register('/sw.js');
+  const reg = await navigator.serviceWorker.ready;
+  const options = { userVisibleOnly: true, applicationServerKey: toUint8Array(vapid_public_key) };
+  let sub;
+  try { sub = await reg.pushManager.subscribe(options); }
+  catch (e) {
+    const old = await reg.pushManager.getSubscription();
+    if (!old) throw e;
+    await old.unsubscribe();
+    sub = await reg.pushManager.subscribe(options);
+  }
+  await api('/api/subscribe', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(sub.toJSON())
+  });
+  setPush(true);
+  toast('Notifications enabled', 'success');
+}));
+
+$('test').addEventListener('click', () => busy($('test'), async () => {
+  toast('Sending test push…', 'loading');
+  const { sent, errors = [] } = await api('/api/test-push', { method: 'POST' });
+  if (errors.length) {
+    const first = typeof errors[0] === 'string' ? errors[0] : JSON.stringify(errors[0]);
+    toast(`Sent ${sent}, failed ${errors.length}: ${first}`, 'error');
+  } else toast(`Test push sent to ${sent} device${sent === 1 ? '' : 's'}`, 'success');
+}));
+
+$('sheet').addEventListener('click', () => {
+  if (config && config.sheet_url) window.open(config.sheet_url, '_blank', 'noopener,noreferrer');
+});
+
+/* Attendance state: synced with Google Sheet today_logs, with local fallback */
+const istDate = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+let log = { date: istDate(), items: {} };
+try {
+  const saved = JSON.parse(localStorage.getItem('attendanceLog'));
+  if (saved && saved.date === log.date) log = saved;
+} catch {}
+const pending = new Set();
+const unlocked = new Set();
+
+function formatTime(t) {
+  const m = String(t || '').trim().match(/^(\d{1,2}):(\d{2})/);
+  return m ? `${m[1].padStart(2, '0')}:${m[2]}` : String(t || '').trim();
+}
+
+const classKey = c => [c.Day, formatTime(c.Start_Time), c.Subject, c.Type || 'Theory'].join('|');
+const logKey = c => `${String(c.Subject || '').trim()}|${String(c.Type || 'Theory').trim() || 'Theory'}`.toLowerCase();
+
+function saveLog() {
+  try { localStorage.setItem('attendanceLog', JSON.stringify(log)); } catch {}
+}
+
+let schedule = null;
+let requestId = 0;
+
+function getEntry(c) {
+  const key = classKey(c);
+  if (unlocked.has(key)) return null;
+  const fromSheet = schedule && schedule.today_logs ? schedule.today_logs[logKey(c)] : null;
+  return fromSheet || log.items[key] || null;
+}
+
+const minutes = t => {
+  const [h, m] = formatTime(t).split(':').map(Number);
+  return Number.isFinite(h) ? h * 60 + (Number.isFinite(m) ? m : 0) : 9999;
+};
+const sorted = list => [...list].sort((a, b) => minutes(a.Start_Time) - minutes(b.Start_Time));
+
+function badge(type) {
+  const label = type || 'Theory';
+  return el('span', 'badge' + (/lab|practical/i.test(label) ? ' lab' : ''), label);
+}
+
+function classCard(c) {
+  const key = classKey(c);
+  const entry = getEntry(c);
+  const card = el('article', 'card class');
+  const head = el('div', 'head');
+  const info = el('div');
+  info.append(el('div', 'subject', c.Subject), badge(c.Type));
+  head.append(el('div', 'time', formatTime(c.Start_Time)), info);
+  card.append(head);
+
+  if (entry) {
+    card.dataset.status = entry.status;
+    const line = el('div', 'row logged');
+    const change = el('button', '', 'Change');
+    change.addEventListener('click', () => {
+      delete log.items[key];
+      unlocked.add(key);
+      saveLog();
+      renderSchedule();
+      toast('Choosing again adds a new row to your sheet');
+    });
+    line.append(el('span', '', `Logged: ${entry.status} at ${entry.at}`), change);
+    card.append(line);
+  } else {
+    const marks = el('div', 'marks');
+    for (const status of ['Present', 'Absent', 'Cancelled']) {
+      const button = el('button', '', status);
+      button.dataset.v = status;
+      button.disabled = pending.has(key);
+      button.addEventListener('click', () => mark(c, status, marks));
+      marks.append(button);
+    }
+    card.append(marks);
+  }
+  return card;
+}
+
+async function mark(c, status, marks) {
+  const key = classKey(c);
+  if (pending.has(key)) return;
+  pending.add(key);
+  marks.querySelectorAll('button').forEach(b => b.disabled = true);
+  toast(`Logging ${c.Subject}…`, 'loading');
+  try {
+    await api('/api/mark', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ subject: c.Subject, class_type: c.Type || 'Theory', status })
+    });
+    const at = new Intl.DateTimeFormat('en-IN', {
+      timeZone: 'Asia/Kolkata',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23'
+    }).format(new Date());
+    unlocked.delete(key);
+    log.items[key] = { status, at };
+    if (schedule && schedule.today_logs) {
+      schedule.today_logs[logKey(c)] = { status, at };
+    }
+    saveLog();
+    toast(`${c.Subject} marked ${status}`, 'success');
+  } catch (e) {
+    toast(e.message, 'error');
+  } finally {
+    pending.delete(key);
+    renderSchedule();
+  }
+}
+
+function renderSchedule() {
+  if (!schedule) return;
+  if (log.date !== istDate()) {
+    log = { date: istDate(), items: {} };
+    unlocked.clear();
+    saveLog();
+  }
+  const today = sorted(schedule.classes || []);
+  $('today').replaceChildren(...(today.length
+    ? today.map(classCard)
+    : [el('div', 'empty', 'No classes today. Enjoy the break.')]));
+
+  const done = today.filter(c => !!getEntry(c)).length;
+  $('ringText').textContent = `${done}/${today.length}`;
+  $('ring').style.setProperty('--p', today.length ? done / today.length * 100 : 0);
+  $('ring').setAttribute('aria-label', `${done} of ${today.length} classes logged today`);
+
+  const all = schedule.all_classes || [];
+  const groups = [];
+  for (const day of DAYS) {
+    const classes = sorted(all.filter(c => String(c.Day).trim().toLowerCase() === day.toLowerCase()));
+    if (!classes.length) continue;
+    const group = el('div', 'card week');
+    group.append(el('h3', '', day === schedule.day ? `${day} (today)` : day));
+    for (const c of classes) {
+      const item = el('div', 'item');
+      const type = el('div');
+      type.append(badge(c.Type));
+      item.append(el('div', 'time', formatTime(c.Start_Time)), el('div', 'subject', c.Subject), type);
+      group.append(item);
+    }
+    groups.push(group);
+  }
+  $('week').replaceChildren(...(groups.length
+    ? groups
+    : [el('div', 'empty', 'No timetable yet. Upload a photo below to add one.')]));
+}
+
+async function loadSchedule() {
+  const id = ++requestId;
+  $('refresh').disabled = true;
+  $('refresh').textContent = 'Refreshing…';
+  try {
+    const data = await api('/api/schedule');
+    if (id !== requestId) return;
+    schedule = data;
+    $('scheduleError').hidden = true;
+    $('clock').textContent = data.time;
+    $('day').textContent = `${data.day}, as of last refresh (IST)`;
+    renderSchedule();
+  } catch (e) {
+    if (id !== requestId) return;
+    const retry = el('button', '', 'Try again');
+    retry.addEventListener('click', loadSchedule);
+    const box = $('scheduleError');
+    box.replaceChildren(el('div', '', `Could not load the schedule. ${e.message}`), retry);
+    box.hidden = false;
+    if (!schedule) $('day').textContent = 'Schedule unavailable';
+  } finally {
+    if (id === requestId) {
+      $('refresh').disabled = false;
+      $('refresh').textContent = 'Refresh';
+    }
+  }
+}
+
+$('refresh').addEventListener('click', loadSchedule);
+
+function showTab(week) {
+  $('today').hidden = week;
+  $('week').hidden = !week;
+  $('tabToday').setAttribute('aria-selected', !week);
+  $('tabWeek').setAttribute('aria-selected', week);
+}
+$('tabToday').addEventListener('click', () => showTab(false));
+$('tabWeek').addEventListener('click', () => showTab(true));
+
+/* Upload */
+let selected = null;
+let uploading = false;
+
+function resetUploadPreview() {
+  if ($('preview').src.startsWith('blob:')) URL.revokeObjectURL($('preview').src);
+  $('preview').removeAttribute('src');
+  $('preview').hidden = true;
+  $('dropText').textContent = 'Tap to choose or drop an image here';
+}
+
+function selectFile(file) {
+  if (!file || uploading) return;
+  if (!file.type.startsWith('image/')) return toast('Please choose an image file', 'error');
+  selected = file;
+  if ($('preview').src.startsWith('blob:')) URL.revokeObjectURL($('preview').src);
+  $('preview').src = URL.createObjectURL(file);
+  $('preview').hidden = false;
+  $('dropText').textContent = file.name;
+  $('parse').disabled = false;
+  $('result').textContent = '';
+}
+
+$('file').addEventListener('change', e => selectFile(e.target.files[0]));
+['dragenter', 'dragover', 'dragleave', 'drop'].forEach(type =>
+  $('drop').addEventListener(type, e => {
+    e.preventDefault();
+    $('drop').classList.toggle('over', type === 'dragenter' || type === 'dragover');
+    if (type === 'drop') selectFile(e.dataTransfer.files[0]);
+  }));
+['dragover', 'drop'].forEach(type => window.addEventListener(type, e => e.preventDefault()));
+
+$('parse').addEventListener('click', async () => {
+  if (!selected || uploading) return;
+  uploading = true;
+  $('parse').disabled = $('file').disabled = true;
+  $('parse').replaceChildren(el('span', 'spin'), 'Reading timetable…');
+  $('result').textContent = '';
+  toast('Gemini is reading your timetable…', 'loading');
+  try {
+    const form = new FormData();
+    form.append('file', selected);
+    const { count, classes = [] } = await api('/api/upload-timetable', { method: 'POST', body: form });
+    const names = [...new Set(classes.map(c => c.Subject))];
+    $('result').textContent = `Saved ${count} classes: ${names.slice(0, 5).join(', ')}${names.length > 5 ? ` and ${names.length - 5} more` : ''}`;
+    toast('Timetable updated', 'success');
+    selected = null;
+    $('file').value = '';
+    resetUploadPreview();
+    await loadSchedule();
+  } catch (e) {
+    toast(e.message, 'error');
+  } finally {
+    uploading = false;
+    $('file').disabled = false;
+    $('parse').disabled = !selected;
+    $('parse').textContent = 'Parse & Save Timetable';
+  }
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) { loadSchedule(); checkPush(); }
+});
+
+loadConfig().catch(e => {
+  $('sheet').disabled = true;
+  toast(`Could not load settings. ${e.message}`, 'error');
+});
+loadSchedule();
+checkPush();
+</script>
+</body>
+</html>
