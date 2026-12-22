@@ -1,0 +1,9 @@
+fastapi
+uvicorn[standard]
+gspread
+google-auth
+pywebpush
+python-dotenv
+python-multipart
+google-genai
+tzdata
