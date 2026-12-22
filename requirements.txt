@@ -1,7 +1,6 @@
 fastapi
 uvicorn[standard]
-gspread
-google-auth
+httpx
 pywebpush
 python-dotenv
 python-multipart

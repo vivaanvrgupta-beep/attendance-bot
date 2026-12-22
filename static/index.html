@@ -1,494 +1,1725 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Attendance Bot AI</title>
-<link rel="manifest" href="/manifest.json" />
-<meta name="theme-color" content="#3b82f6" />
-<style>
-:root{color-scheme:light;--text:#14213d;--mute:#53627c;--blue:#2563eb;--line:#ffffffb3}
-*{box-sizing:border-box;margin:0;padding:0}
-[hidden]{display:none!important}
-html{background:#eaf4ff}
-body{color:var(--text);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;min-height:100vh;padding:calc(16px + env(safe-area-inset-top)) 16px calc(96px + env(safe-area-inset-bottom));-webkit-tap-highlight-color:transparent}
-body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(circle at 5% 8%,#5cc8ff 0,transparent 42%),radial-gradient(circle at 100% 22%,#ff9ec4 0,transparent 40%),radial-gradient(circle at 10% 75%,#ffd36e 0,transparent 42%),radial-gradient(circle at 90% 95%,#72e6b5 0,transparent 45%),#eaf4ff}
-main{max-width:520px;margin:auto;display:grid;gap:20px}
-.card,.empty,.tabs,#toast{background:#ffffff73;border:1px solid var(--line);backdrop-filter:blur(24px) saturate(160%);-webkit-backdrop-filter:blur(24px) saturate(160%);box-shadow:0 8px 32px #2b4a7a1a}
-.card{border-radius:24px;padding:18px;min-width:0}
-h1{font-size:1.1rem;font-weight:650}
-h2{font-size:1.15rem;font-weight:650}
-.mute{color:var(--mute);font-size:.86rem}
-.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-.hero{display:flex;align-items:center;justify-content:space-between;margin-top:16px}
-.clock{font-size:clamp(3rem,16vw,4.2rem);font-weight:250;letter-spacing:-.04em;line-height:1.1;font-variant-numeric:tabular-nums}
-.ring{--p:0;flex:none;width:76px;height:76px;border-radius:50%;display:grid;place-items:center;text-align:center;line-height:1.2;font-weight:650;background:radial-gradient(closest-side,#fffffff0 82%,transparent 84%),conic-gradient(var(--blue) calc(var(--p)*1%),#ffffffb3 0)}
-.ring small{display:block;font-size:.66rem;font-weight:400;color:var(--mute)}
-.pill{font-size:.78rem;color:var(--mute);background:#ffffff80;border-radius:99px;padding:3px 11px}
-.pill.on{color:#11643a;background:#d5f8e4}
-button{font-weight:600;font-size:.84rem;font-family:inherit;color:var(--text);background:#ffffff99;border:1px solid var(--line);border-radius:14px;min-height:44px;padding:8px 12px;cursor:pointer;transition:background .2s,transform .12s}
-button:hover:not(:disabled){background:#fff}
-button:active:not(:disabled){transform:scale(.97)}
-button:disabled{opacity:.5;cursor:not-allowed}
-button.primary,.tabs button[aria-selected=true]{background:var(--blue);color:#fff}
-button.primary:hover:not(:disabled){background:#1d4ed8}
-:focus-visible,.drop:focus-within{outline:2px solid var(--blue);outline-offset:2px}
-.actions,.marks{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:16px}
-.tabs{display:grid;grid-template-columns:1fr 1fr;border-radius:18px;padding:4px;margin:12px 0}
-.tabs button{background:none;border:0}
-.list{display:grid;gap:12px}
-.class[data-status=Present]{background:#c9f7ddb3}
-.class[data-status=Absent]{background:#ffd9ddb3}
-.class[data-status=Cancelled]{background:#e1e7f0b3}
-.head{display:flex;gap:14px;align-items:center}
-.time{font-size:1.15rem;font-weight:400;min-width:56px;font-variant-numeric:tabular-nums}
-.subject{font-weight:650;font-size:1.05rem;overflow-wrap:anywhere}
-.badge{display:inline-block;font-size:.73rem;border-radius:99px;padding:1px 9px;background:#dbeafe;color:#1e40af}
-.badge.lab{background:#f3e8ff;color:#6b21a8}
-.marks [data-v=Present]{background:#c9f7ddcc;color:#11643a}
-.marks [data-v=Absent]{background:#ffd9ddcc;color:#9f1239}
-.marks [data-v=Cancelled]{background:#e1e7f0cc;color:#475569}
-.logged{margin-top:14px;font-weight:600}
-.week h3{font-size:.95rem;margin-bottom:8px}
-.week .item{display:flex;gap:12px;padding:10px 0;border-top:1px solid #14213d14}
-.week .item div:nth-child(2){flex:1;min-width:0}
-.empty{text-align:center;padding:30px 16px;border-radius:24px;color:var(--mute)}
-.empty.error{color:#9f1239}
-.empty button{margin-top:12px}
-.drop{position:relative;overflow:hidden;display:block;text-align:center;border:1.5px dashed #2563eb66;border-radius:18px;background:#ffffff59;padding:30px 12px;margin:14px 0;cursor:pointer}
-.drop.over{border-color:var(--blue);background:#dbeafecc}
-.drop input{position:absolute;opacity:0;width:1px;height:1px}
-.drop img{max-width:100%;max-height:220px;border-radius:12px;display:block;margin:0 auto 8px}
-#parse{width:100%}
-.spin{display:inline-block;width:14px;height:14px;border:2px solid #fff6;border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;vertical-align:-2px;margin-right:8px}
-@keyframes spin{to{transform:rotate(360deg)}}
-#result{margin-top:10px;color:#11643a;font-size:.86rem;overflow-wrap:anywhere}
-#toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translate(-50%,160%);visibility:hidden;width:max-content;max-width:calc(100% - 28px);padding:11px 18px;border-radius:24px;background:#ffffffe6;transition:.25s;z-index:9}
-#toast.show{transform:translate(-50%,0);visibility:visible}
-#toast.success{background:#d5f8e4}
-#toast.error{background:#ffe0e3;color:#9f1239}
-@media(max-width:380px){.actions{grid-template-columns:1fr}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}.spin{animation-duration:2s}}
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>Attendance Bot AI</title>
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="theme-color" content="#2563eb" />
+  <style>
+    :root {
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --text: #0f172a;
+      --muted: #64748b;
+      --card-bg: rgba(255, 255, 255, 0.88);
+      --border: rgba(15, 23, 42, 0.08);
+      --green-bg: rgba(220, 252, 231, 0.92);
+      --green-text: #166534;
+      --red-bg: rgba(254, 226, 226, 0.92);
+      --red-text: #991b1b;
+      --grey-bg: rgba(241, 245, 249, 0.92);
+      --grey-text: #475569;
+      --radius: 20px;
+      --shadow: 0 12px 36px rgba(15, 23, 42, 0.08);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      color: var(--text);
+      min-height: 100vh;
+      padding: 18px 14px 48px;
+      background:
+        radial-gradient(circle at 12% 18%, rgba(125, 211, 252, 0.65), transparent 45%),
+        radial-gradient(circle at 88% 12%, rgba(253, 224, 71, 0.35), transparent 42%),
+        radial-gradient(circle at 82% 85%, rgba(249, 168, 212, 0.55), transparent 48%),
+        radial-gradient(circle at 18% 82%, rgba(167, 243, 208, 0.55), transparent 48%),
+        #f1f5f9;
+      background-attachment: fixed;
+    }
+
+    .container { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+    .auth-shell { max-width: 420px; margin: 6vh auto 0; }
+
+    .glass {
+      background: var(--card-bg);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.72);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 18px;
+    }
+
+    /* Header Card */
+    .header-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+    .app-title { font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
+    .user-chip { font-size: 11px; color: var(--muted); margin-top: 2px; word-break: break-all; }
+    .badge {
+      font-size: 12px; font-weight: 600; padding: 5px 11px; border-radius: 999px;
+      background: #e2e8f0; color: #475569; white-space: nowrap;
+    }
+    .badge.ok { background: #dcfce7; color: #166534; }
+    .badge.err { background: #fee2e2; color: #991b1b; }
+
+    .clock-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 16px; }
+    .clock-time { font-size: 46px; font-weight: 700; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+    .clock-sub { font-size: 13px; color: var(--muted); font-style: italic; margin-top: 6px; }
+
+    .ring-wrap { position: relative; width: 68px; height: 68px; flex-shrink: 0; }
+    .ring-wrap svg { transform: rotate(-90deg); width: 68px; height: 68px; }
+    .ring-bg { fill: none; stroke: #e2e8f0; stroke-width: 6; }
+    .ring-fg { fill: none; stroke: var(--primary); stroke-width: 6; stroke-linecap: round; transition: stroke-dashoffset 0.35s ease; }
+    .ring-label {
+      position: absolute; inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; line-height: 1.05;
+    }
+    .ring-label strong { font-size: 13px; font-weight: 700; }
+    .ring-label span { font-size: 10px; color: var(--muted); }
+
+    .btn-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+    @media (min-width: 520px) { .btn-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+    button {
+      font-family: inherit; font-size: 13px; font-weight: 600;
+      min-height: 40px; padding: 8px 12px; border-radius: 12px;
+      border: 1px solid var(--border); background: #ffffff; color: var(--text);
+      cursor: pointer; transition: transform 0.08s ease, background 0.15s ease, opacity 0.15s ease;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    button:active { transform: scale(0.98); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: #fff; border-color: transparent; }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+    .btn-danger { background: #fee2e2; color: #991b1b; border-color: rgba(153, 27, 27, 0.15); }
+    .btn-present { background: #16a34a; color: #fff; border-color: transparent; }
+    .btn-absent { background: #dc2626; color: #fff; border-color: transparent; }
+    .btn-cancelled { background: #64748b; color: #fff; border-color: transparent; }
+    .btn-sm { min-height: 32px; padding: 5px 10px; font-size: 12px; border-radius: 10px; }
+
+    /* Auth */
+    .auth-tabs {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+      background: rgba(241, 245, 249, 0.9); border-radius: 12px; padding: 4px;
+      border: 1px solid var(--border); margin: 14px 0 16px;
+    }
+    .auth-msg {
+      font-size: 12px; padding: 9px 11px; border-radius: 10px; font-weight: 600;
+      background: #fee2e2; color: #991b1b; border: 1px solid rgba(153, 27, 27, 0.15);
+    }
+    .auth-msg.ok { background: #dcfce7; color: #166534; border-color: rgba(22, 101, 52, 0.15); }
+
+    /* Section & Tabs */
+    .section-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; gap: 10px; }
+    .section-title { font-size: 16px; font-weight: 700; }
+
+    .tabs {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px;
+      background: rgba(255, 255, 255, 0.72); border-radius: 14px; padding: 5px;
+      border: 1px solid var(--border); margin-bottom: 14px;
+    }
+    .tab-btn {
+      min-height: 36px; padding: 6px 4px; border: none; background: transparent; color: var(--muted);
+      border-radius: 10px; font-size: 12px; font-weight: 600; white-space: nowrap;
+    }
+    .tab-btn.active { background: var(--primary); color: #fff; box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25); }
+
+    /* Cards */
+    .list { display: flex; flex-direction: column; gap: 10px; }
+    .card {
+      background: rgba(255, 255, 255, 0.92); border: 1px solid var(--border);
+      border-radius: 16px; padding: 14px 15px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .card.present { background: var(--green-bg); border-color: rgba(22, 101, 52, 0.14); }
+    .card.absent { background: var(--red-bg); border-color: rgba(153, 27, 27, 0.14); }
+    .card.cancelled { background: var(--grey-bg); border-color: rgba(71, 85, 105, 0.14); }
+
+    .card-top { display: flex; align-items: flex-start; gap: 12px; }
+    .card-time { font-size: 14px; font-weight: 600; color: #334155; min-width: 48px; padding-top: 2px; font-variant-numeric: tabular-nums; }
+    .card-main { flex: 1; min-width: 0; }
+    .card-subject { font-size: 16px; font-weight: 700; word-break: break-word; }
+    .pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 5px; }
+    .pill {
+      font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px;
+      background: #e0e7ff; color: #3730a3;
+    }
+    .pill.lab { background: #f3e8ff; color: #6b21a8; }
+    .pill.weight { background: #fef3c7; color: #92400e; }
+    .pill.present { background: var(--green-bg); color: var(--green-text); }
+    .pill.absent { background: var(--red-bg); color: var(--red-text); }
+    .pill.cancelled { background: var(--grey-bg); color: var(--grey-text); }
+
+    .card-bottom { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .log-text { font-size: 12px; font-weight: 600; color: #334155; }
+    .card.present .log-text { color: var(--green-text); }
+    .card.absent .log-text { color: var(--red-text); }
+    .card.cancelled .log-text { color: var(--grey-text); }
+
+    .action-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+
+    /* Full Week & Daily Logs */
+    .week-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+    .day-heading { font-size: 12px; font-weight: 700; color: #334155; text-transform: uppercase; letter-spacing: 0.05em; margin: 14px 0 8px 2px; }
+    .week-row {
+      background: rgba(255, 255, 255, 0.9); border: 1px solid var(--border);
+      border-radius: 14px; padding: 11px 12px; display: flex; align-items: center; gap: 10px;
+    }
+    .week-row-info { flex: 1; min-width: 0; }
+    .week-row-title { font-size: 14px; font-weight: 700; word-break: break-word; }
+
+    /* Stats */
+    .stats-overall {
+      background: linear-gradient(135deg, rgba(37, 99, 235, 0.95), rgba(59, 130, 246, 0.92));
+      color: #fff; border-radius: 18px; padding: 18px; margin-bottom: 12px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .stats-big { font-size: 36px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+    .stats-meta { font-size: 12px; opacity: 0.92; margin-top: 6px; }
+    .bar-bg { height: 8px; background: #e2e8f0; border-radius: 999px; overflow: hidden; margin-top: 8px; }
+    .bar-fg { height: 100%; border-radius: 999px; background: #16a34a; transition: width 0.35s ease; }
+    .bar-fg.warn { background: #dc2626; }
+    .hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
+    .hint.ok { color: var(--green-text); font-weight: 600; }
+    .hint.warn { color: var(--red-text); font-weight: 600; }
+
+    .empty { text-align: center; padding: 28px 16px; color: var(--muted); font-size: 14px; }
+    .hidden { display: none !important; }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.48); backdrop-filter: blur(4px);
+      display: flex; align-items: center; justify-content: center; padding: 14px; z-index: 50;
+    }
+    .modal {
+      width: 100%; max-width: 560px; max-height: 90vh; background: #fff;
+      border-radius: 22px; box-shadow: 0 24px 60px rgba(15, 23, 42, 0.22);
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    .modal-head {
+      padding: 16px 18px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .modal-head h2 { font-size: 16px; font-weight: 700; }
+    .modal-body { padding: 16px 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
+    .modal-foot {
+      padding: 14px 18px; border-top: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #f8fafc;
+    }
+
+    .field-group { display: flex; flex-direction: column; gap: 6px; }
+    .field-label { font-size: 13px; font-weight: 700; color: #1e293b; }
+    .field-sub { font-size: 12px; color: var(--muted); }
+    .warn-note {
+      font-size: 12px; color: #92400e; background: #fef3c7;
+      border-radius: 10px; padding: 8px 10px; border: 1px solid rgba(146, 64, 14, 0.14);
+    }
+    input[type="text"], input[type="email"], input[type="password"], input[type="time"], input[type="number"], select {
+      font-family: inherit; font-size: 14px; padding: 10px 12px; border-radius: 12px;
+      border: 1px solid #cbd5e1; background: #fff; color: var(--text); width: 100%;
+    }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    .choice-wrap { display: flex; flex-wrap: wrap; gap: 8px; }
+    .choice-chip {
+      display: inline-flex; align-items: center; gap: 7px; padding: 8px 12px;
+      border-radius: 12px; border: 1px solid #cbd5e1; background: #f8fafc;
+      font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .choice-chip input { accent-color: var(--primary); width: 16px; height: 16px; cursor: pointer; }
+    .elective-group { background: #f8fafc; border: 1px solid var(--border); border-radius: 14px; padding: 11px 12px; }
+    .elective-title { font-size: 12px; font-weight: 700; color: #475569; margin-bottom: 8px; }
+
+    .preview-list { display: flex; flex-direction: column; gap: 6px; max-height: 240px; overflow-y: auto; }
+    .preview-item {
+      display: flex; align-items: center; gap: 9px; padding: 8px 10px;
+      border-radius: 10px; border: 1px solid var(--border); background: #fff; font-size: 13px; cursor: pointer;
+    }
+    .preview-item input { accent-color: var(--primary); width: 15px; height: 15px; flex-shrink: 0; }
+
+    .divider { height: 1px; background: var(--border); margin: 4px 0; }
+
+    /* Toast */
+    .toast {
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(20px);
+      background: #0f172a; color: #fff; padding: 10px 16px; border-radius: 999px;
+      font-size: 13px; font-weight: 600; opacity: 0; pointer-events: none;
+      transition: all 0.2s ease; z-index: 100; max-width: 92vw; text-align: center;
+      box-shadow: 0 10px 26px rgba(15, 23, 42, 0.25);
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    .toast.err { background: #991b1b; }
+    .toast.ok { background: #166534; }
+  </style>
 </head>
 <body>
-<main>
-  <header class="card">
-    <div class="row">
-      <h1>Attendance Bot AI</h1>
-      <span id="pushPill" class="pill" role="status">Checking…</span>
+  <!-- Auth View (Login / Sign Up) -->
+  <div id="authScreen" class="auth-shell">
+    <div class="glass">
+      <div class="app-title" style="font-size: 20px;">Attendance Bot AI</div>
+      <div class="field-sub" style="margin-top: 4px;">Personal timetable, live stats & push reminders.</div>
+
+      <div class="auth-tabs">
+        <button type="button" id="authTabLogin" class="tab-btn active">Log In</button>
+        <button type="button" id="authTabSignup" class="tab-btn">Sign Up</button>
+      </div>
+
+      <form id="authForm" style="display:flex; flex-direction:column; gap:12px;">
+        <div id="authMsg" class="auth-msg hidden"></div>
+        <div class="field-group">
+          <label class="field-label" for="authEmail">Email</label>
+          <input id="authEmail" type="email" autocomplete="email" placeholder="you@example.com" required />
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="authPassword">Password</label>
+          <input id="authPassword" type="password" autocomplete="current-password" placeholder="Min 6 characters" minlength="6" required />
+        </div>
+        <div id="inviteGroup" class="field-group hidden">
+          <label class="field-label" for="authInvite">Invite Code</label>
+          <input id="authInvite" type="text" placeholder="Enter invite code" />
+        </div>
+        <button type="submit" id="authSubmitBtn" class="btn-primary" style="margin-top: 4px;">Log In</button>
+      </form>
     </div>
-    <div class="hero">
-      <div id="clock" class="clock">--:--</div>
-      <div id="ring" class="ring" role="img" aria-label="Classes logged today"><div><span id="ringText">0/0</span><small>logged</small></div></div>
+  </div>
+
+  <!-- Main App View -->
+  <div id="appScreen" class="container hidden">
+    <!-- Top Dashboard Card -->
+    <div class="glass">
+      <div class="header-top">
+        <div>
+          <div class="app-title">Attendance Bot AI</div>
+          <div id="userEmailLabel" class="user-chip"></div>
+        </div>
+        <div id="notifBadge" class="badge">Checking...</div>
+      </div>
+
+      <div class="clock-row">
+        <div>
+          <div id="clockTime" class="clock-time">--:--</div>
+          <div id="clockSub" class="clock-sub">Loading schedule (IST)...</div>
+        </div>
+        <div class="ring-wrap">
+          <svg viewBox="0 0 68 68">
+            <circle class="ring-bg" cx="34" cy="34" r="26"></circle>
+            <circle id="ringProgress" class="ring-fg" cx="34" cy="34" r="26" stroke-dasharray="163.36" stroke-dashoffset="163.36"></circle>
+          </svg>
+          <div class="ring-label">
+            <strong id="ringCount">0/0</strong>
+            <span>logged</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="btn-grid">
+        <button id="enableNotifBtn" class="btn-primary">Enable Notifs</button>
+        <button id="testPushBtn">Send Test Push</button>
+        <button id="settingsBtn">Settings</button>
+        <button id="uploadBtn">Upload Timetable</button>
+      </div>
+      <input id="ttFileInput" type="file" accept="image/*" class="hidden" />
     </div>
-    <div id="day" class="mute">Loading schedule…</div>
-    <div class="actions">
-      <button id="enable" class="primary">Enable Notifications</button>
-      <button id="test">Send Test Push</button>
-      <button id="sheet" disabled>Open Sheet</button>
+
+    <!-- Main Schedule / Week / Logs / Stats Card -->
+    <div class="glass">
+      <div class="section-head">
+        <div class="section-title">Dashboard</div>
+        <button id="refreshBtn" class="btn-sm">Refresh</button>
+      </div>
+
+      <div class="tabs">
+        <button id="tabToday" class="tab-btn active" data-tab="today">Today</button>
+        <button id="tabWeek" class="tab-btn" data-tab="week">Week</button>
+        <button id="tabLogs" class="tab-btn" data-tab="logs">Logs</button>
+        <button id="tabStats" class="tab-btn" data-tab="stats">Stats</button>
+      </div>
+
+      <div id="viewToday"></div>
+      <div id="viewWeek" class="hidden"></div>
+      <div id="viewLogs" class="hidden"></div>
+      <div id="viewStats" class="hidden"></div>
     </div>
-  </header>
+  </div>
 
-  <section aria-label="Schedule">
-    <div class="row">
-      <h2>Schedule</h2>
-      <button id="refresh">Refresh</button>
+  <!-- Smart Timetable Setup Wizard Modal -->
+  <div id="wizardModal" class="modal-backdrop hidden">
+    <div class="modal">
+      <div class="modal-head">
+        <h2>Setup Your Timetable</h2>
+        <button type="button" id="wizardCloseBtn" class="btn-sm">Close</button>
+      </div>
+      <div id="wizardBody" class="modal-body"></div>
+      <div class="modal-foot">
+        <span id="wizardCount" class="field-sub">0 classes selected</span>
+        <div class="action-row">
+          <button type="button" id="wizardCancelBtn">Cancel</button>
+          <button type="button" id="wizardSaveBtn" class="btn-primary">Save Timetable</button>
+        </div>
+      </div>
     </div>
-    <div class="tabs" role="tablist">
-      <button id="tabToday" role="tab" aria-selected="true" aria-controls="today">Today</button>
-      <button id="tabWeek" role="tab" aria-selected="false" aria-controls="week">Full Week</button>
+  </div>
+
+  <!-- Manual Add / Edit Class Modal -->
+  <div id="classModal" class="modal-backdrop hidden">
+    <div class="modal" style="max-width: 440px;">
+      <div class="modal-head">
+        <h2 id="classModalTitle">Add Class</h2>
+        <button type="button" id="classCloseBtn" class="btn-sm">Close</button>
+      </div>
+      <form id="classForm" class="modal-body">
+        <input id="editClassId" type="hidden" />
+        <div class="row-2">
+          <div class="field-group">
+            <label class="field-label" for="clsDay">Day</label>
+            <select id="clsDay" required>
+              <option>Monday</option>
+              <option>Tuesday</option>
+              <option>Wednesday</option>
+              <option>Thursday</option>
+              <option>Friday</option>
+              <option>Saturday</option>
+              <option>Sunday</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="clsTime">Start Time</label>
+            <input id="clsTime" type="time" required />
+          </div>
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="clsSubject">Subject</label>
+          <input id="clsSubject" type="text" placeholder="e.g. DBMS, SE, MAD" required />
+        </div>
+        <div class="row-2">
+          <div class="field-group">
+            <label class="field-label" for="clsType">Type</label>
+            <select id="clsType">
+              <option value="Theory">Theory</option>
+              <option value="Practical/Lab">Practical/Lab</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="clsWeight">Counts as (classes)</label>
+            <input id="clsWeight" type="number" min="1" max="10" value="1" required />
+          </div>
+        </div>
+        <div style="display:flex; justify-content:flex-end; gap:8px; padding-top:4px;">
+          <button type="button" id="classCancelBtn">Cancel</button>
+          <button type="submit" id="classSaveBtn" class="btn-primary">Save Class</button>
+        </div>
+      </form>
     </div>
-    <div id="scheduleError" class="empty error" role="alert" hidden></div>
-    <div id="today" class="list" role="tabpanel" aria-labelledby="tabToday"></div>
-    <div id="week" class="list" role="tabpanel" aria-labelledby="tabWeek" hidden></div>
-  </section>
+  </div>
 
-  <section class="card">
-    <h2>AI timetable upload</h2>
-    <p class="mute">Add a clear photo of your timetable. Saving it updates your schedule.</p>
-    <label class="drop" id="drop">
-      <input type="file" id="file" accept="image/*">
-      <img id="preview" alt="Selected timetable preview" hidden>
-      <span id="dropText">Tap to choose or drop an image here</span>
-    </label>
-    <button id="parse" class="primary" disabled>Parse &amp; Save Timetable</button>
-    <div id="result" role="status"></div>
-  </section>
-</main>
-<div id="toast" role="status" aria-live="polite"></div>
+  <!-- Settings & Account Modal -->
+  <div id="settingsModal" class="modal-backdrop hidden">
+    <div class="modal" style="max-width: 440px;">
+      <div class="modal-head">
+        <h2>Settings & Account</h2>
+        <button type="button" id="settingsCloseBtn" class="btn-sm">Close</button>
+      </div>
+      <form id="settingsForm" class="modal-body">
+        <div class="field-group">
+          <div class="field-label">Attendance Mode</div>
+          <select id="setMode">
+            <option value="separate">Separate (Theory & Lab alag-alag)</option>
+            <option value="combined">Combined (per subject)</option>
+          </select>
+        </div>
+        <div class="row-2">
+          <div class="field-group">
+            <label class="field-label" for="setTheoryW">Theory Weight</label>
+            <input id="setTheoryW" type="number" min="1" max="10" value="1" required />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="setLabW">Practical/Lab Weight</label>
+            <input id="setLabW" type="number" min="1" max="10" value="2" required />
+          </div>
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="setThreshold">Minimum Attendance Target (%)</label>
+          <input id="setThreshold" type="number" min="1" max="99" value="80" required />
+        </div>
+        <div id="aiUsageNote" class="field-sub"></div>
+        <div style="display:flex; justify-content:flex-end; gap:8px;">
+          <button type="button" id="settingsCancelBtn">Cancel</button>
+          <button type="submit" id="settingsSaveBtn" class="btn-primary">Save Settings</button>
+        </div>
+        <div class="divider"></div>
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
+          <span id="settingsEmail" class="field-sub" style="word-break:break-all;"></span>
+          <button type="button" id="logoutBtn" class="btn-danger btn-sm">Sign Out</button>
+        </div>
+      </form>
+    </div>
+  </div>
 
-<script>
-'use strict';
-const $ = id => document.getElementById(id);
-const DAYS = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  <div id="toast" class="toast"></div>
 
-function el(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text != null) node.textContent = text;
-  return node;
-}
+  <script>
+    const DAY_ORDER = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+    const RING_CIRCUMFERENCE = 2 * Math.PI * 26;
+    const SESSION_KEY = "ab_session_v2";
 
-let toastTimer;
-function toast(message, type = '') {
-  clearTimeout(toastTimer);
-  const t = $('toast');
-  t.textContent = message;
-  t.className = 'show ' + type;
-  if (type !== 'loading') toastTimer = setTimeout(() => t.className = type, 4000);
-}
+    const state = {
+      config: { vapid_public_key: "", invite_required: false, ai_scan_limit: 3 },
+      session: null, // { access_token, refresh_token, expires_at, email }
+      authMode: "login",
+      schedule: {
+        day: "",
+        time: "",
+        classes: [],
+        all_classes: [],
+        today_logs: {},
+        settings: { attendance_mode: "separate", theory_weight: 1, practical_weight: 2, threshold: 80 },
+      },
+      logs: null,
+      stats: null,
+      activeTab: "today",
+      editingTodayKeys: new Set(),
+      parsed: null,
+      selectedBatch: "",
+      checkedElectives: new Set(),
+      wizardMode: "separate",
+      wizardTheoryW: 1,
+      wizardLabW: 2,
+      excludedPreviewIdx: new Set(),
+    };
 
-async function api(url, options) {
-  let res;
-  try { res = await fetch(url, { cache: 'no-store', ...options }); }
-  catch { throw new Error('Cannot reach the server. Check your connection.'); }
-  const data = await res.json().catch(() => null);
-  if (!res.ok) {
-    const d = data && data.detail;
-    const msg = Array.isArray(d) ? d.map(x => x.msg).join(', ') : d;
-    throw new Error(msg || `Request failed (${res.status})`);
-  }
-  if (!data) throw new Error('The server returned an invalid response.');
-  return data;
-}
+    const $ = (id) => document.getElementById(id);
 
-async function busy(button, task) {
-  button.disabled = true;
-  try { await task(); }
-  catch (e) { toast(e.message, 'error'); }
-  finally { button.disabled = false; }
-}
+    function esc(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
 
-/* Config and push */
-let config = null;
-async function loadConfig() {
-  if (!config) config = await api('/api/config');
-  $('sheet').disabled = !config.sheet_url;
-  return config;
-}
+    function normalizeDay(d) {
+      const s = String(d || "").trim().toLowerCase();
+      if (!s) return "";
+      const match = DAY_ORDER.find((day) => day.toLowerCase() === s || day.toLowerCase().slice(0, 3) === s.slice(0, 3));
+      return match || String(d).trim();
+    }
 
-const pushSupported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+    function dayRank(d) {
+      const idx = DAY_ORDER.indexOf(normalizeDay(d));
+      return idx === -1 ? 99 : idx;
+    }
 
-function setPush(active) {
-  $('pushPill').textContent = active ? 'Notifications Active' : 'Not Enabled';
-  $('pushPill').classList.toggle('on', active);
-}
+    function normalizeTime(t) {
+      const parts = String(t || "").trim().split(":");
+      if (parts.length < 2) return "09:00";
+      const h = parseInt(parts[0], 10);
+      const m = parseInt(parts[1], 10);
+      if (Number.isNaN(h) || Number.isNaN(m) || h < 0 || h > 23 || m < 0 || m > 59) return "09:00";
+      return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+    }
 
-async function checkPush() {
-  try {
-    if (!pushSupported || Notification.permission !== 'granted') return setPush(false);
-    const reg = await navigator.serviceWorker.getRegistration('/');
-    setPush(!!(reg && await reg.pushManager.getSubscription()));
-  } catch { setPush(false); }
-}
+    function timeToMins(t) {
+      const parts = String(t || "").split(":");
+      const h = parseInt(parts[0], 10);
+      const m = parseInt(parts[1], 10);
+      if (Number.isNaN(h) || Number.isNaN(m)) return 9999;
+      return h * 60 + m;
+    }
 
-function toUint8Array(base64) {
-  const padded = base64 + '='.repeat((4 - base64.length % 4) % 4);
-  const raw = atob(padded.replace(/-/g, '+').replace(/_/g, '/'));
-  return Uint8Array.from(raw, c => c.charCodeAt(0));
-}
+    function isLabType(t) {
+      const s = String(t || "").trim().toLowerCase();
+      return s.includes("lab") || s.includes("practical") || s === "pr" || s === "p";
+    }
 
-$('enable').addEventListener('click', () => busy($('enable'), async () => {
-  if (!pushSupported) throw new Error('Push is not supported here. On iPhone, add this app to your Home Screen first.');
-  const permission = await Notification.requestPermission();
-  if (permission !== 'granted') throw new Error('Notifications are blocked or were not allowed. Check your browser settings.');
-  toast('Enabling notifications…', 'loading');
-  const { vapid_public_key } = await loadConfig();
-  if (!vapid_public_key) throw new Error('VAPID public key is missing on the server.');
-  await navigator.serviceWorker.register('/sw.js');
-  const reg = await navigator.serviceWorker.ready;
-  const options = { userVisibleOnly: true, applicationServerKey: toUint8Array(vapid_public_key) };
-  let sub;
-  try { sub = await reg.pushManager.subscribe(options); }
-  catch (e) {
-    const old = await reg.pushManager.getSubscription();
-    if (!old) throw e;
-    await old.unsubscribe();
-    sub = await reg.pushManager.subscribe(options);
-  }
-  await api('/api/subscribe', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(sub.toJSON())
-  });
-  setPush(true);
-  toast('Notifications enabled', 'success');
-}));
+    function normalizeBatch(val) {
+      const s = String(val ?? "").trim().toUpperCase().replace(/^BATCH\s*/i, "").trim();
+      return (!s || s === "ALL" || s === "NULL" || s === "NONE") ? "ALL" : s;
+    }
 
-$('test').addEventListener('click', () => busy($('test'), async () => {
-  toast('Sending test push…', 'loading');
-  const { sent, errors = [] } = await api('/api/test-push', { method: 'POST' });
-  if (errors.length) {
-    const first = typeof errors[0] === 'string' ? errors[0] : JSON.stringify(errors[0]);
-    toast(`Sent ${sent}, failed ${errors.length}: ${first}`, 'error');
-  } else toast(`Test push sent to ${sent} device${sent === 1 ? '' : 's'}`, 'success');
-}));
+    function normalizeGroup(val) {
+      if (val === null || val === undefined) return "";
+      const s = String(val).trim();
+      return (s.toLowerCase() === "null" || s.toLowerCase() === "none") ? "" : s;
+    }
 
-$('sheet').addEventListener('click', () => {
-  if (config && config.sheet_url) window.open(config.sheet_url, '_blank', 'noopener,noreferrer');
-});
+    function classKey(subj, type) {
+      return `${String(subj || "").trim()}|${String(type || "Theory").trim()}`.toLowerCase();
+    }
 
-/* Attendance state: synced with Google Sheet today_logs, with local fallback */
-const istDate = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
-let log = { date: istDate(), items: {} };
-try {
-  const saved = JSON.parse(localStorage.getItem('attendanceLog'));
-  if (saved && saved.date === log.date) log = saved;
-} catch {}
-const pending = new Set();
-const unlocked = new Set();
+    function todayIstDate() {
+      return new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit",
+      }).format(new Date());
+    }
 
-function formatTime(t) {
-  const m = String(t || '').trim().match(/^(\d{1,2}):(\d{2})/);
-  return m ? `${m[1].padStart(2, '0')}:${m[2]}` : String(t || '').trim();
-}
+    let toastTimer = null;
+    function showToast(msg, kind = "") {
+      const el = $("toast");
+      el.textContent = msg;
+      el.className = "toast show" + (kind ? ` ${kind}` : "");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove("show"), 3400);
+    }
 
-const classKey = c => [c.Day, formatTime(c.Start_Time), c.Subject, c.Type || 'Theory'].join('|');
-const logKey = c => `${String(c.Subject || '').trim()}|${String(c.Type || 'Theory').trim() || 'Theory'}`.toLowerCase();
+    function updateClock() {
+      const fmt = new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: false,
+      });
+      $("clockTime").textContent = fmt.format(new Date());
+    }
 
-function saveLog() {
-  try { localStorage.setItem('attendanceLog', JSON.stringify(log)); } catch {}
-}
+    function urlBase64ToUint8Array(base64String) {
+      const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+      const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+      const rawData = window.atob(base64);
+      const arr = new Uint8Array(rawData.length);
+      for (let i = 0; i < rawData.length; i++) arr[i] = rawData.charCodeAt(i);
+      return arr;
+    }
 
-let schedule = null;
-let requestId = 0;
+    // ---------- Session & Auth Helpers ----------
+    function loadSavedSession() {
+      try {
+        const raw = localStorage.getItem(SESSION_KEY);
+        if (!raw) return null;
+        const s = JSON.parse(raw);
+        return s && s.access_token ? s : null;
+      } catch (_) {
+        return null;
+      }
+    }
 
-function getEntry(c) {
-  const key = classKey(c);
-  if (unlocked.has(key)) return null;
-  const fromSheet = schedule && schedule.today_logs ? schedule.today_logs[logKey(c)] : null;
-  return fromSheet || log.items[key] || null;
-}
+    function saveSession(data, fallbackEmail = "") {
+      const s = {
+        access_token: data.access_token,
+        refresh_token: data.refresh_token || (state.session && state.session.refresh_token) || "",
+        expires_at: Date.now() + Number(data.expires_in || 3600) * 1000,
+        email: (data.user && data.user.email) || fallbackEmail || (state.session && state.session.email) || "",
+      };
+      state.session = s;
+      localStorage.setItem(SESSION_KEY, JSON.stringify(s));
+    }
 
-const minutes = t => {
-  const [h, m] = formatTime(t).split(':').map(Number);
-  return Number.isFinite(h) ? h * 60 + (Number.isFinite(m) ? m : 0) : 9999;
-};
-const sorted = list => [...list].sort((a, b) => minutes(a.Start_Time) - minutes(b.Start_Time));
+    function clearSession() {
+      state.session = null;
+      state.logs = null;
+      state.stats = null;
+      state.editingTodayKeys.clear();
+      localStorage.removeItem(SESSION_KEY);
+    }
 
-function badge(type) {
-  const label = type || 'Theory';
-  return el('span', 'badge' + (/lab|practical/i.test(label) ? ' lab' : ''), label);
-}
+    let refreshPromise = null;
+    async function refreshSessionToken() {
+      if (!state.session || !state.session.refresh_token) return false;
+      if (refreshPromise) return refreshPromise;
+      refreshPromise = (async () => {
+        try {
+          const res = await fetch("/api/auth/refresh", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ refresh_token: state.session.refresh_token }),
+          });
+          if (!res.ok) return false;
+          const data = await res.json();
+          saveSession(data);
+          return true;
+        } catch (_) {
+          return false;
+        } finally {
+          refreshPromise = null;
+        }
+      })();
+      return refreshPromise;
+    }
 
-function classCard(c) {
-  const key = classKey(c);
-  const entry = getEntry(c);
-  const card = el('article', 'card class');
-  const head = el('div', 'head');
-  const info = el('div');
-  info.append(el('div', 'subject', c.Subject), badge(c.Type));
-  head.append(el('div', 'time', formatTime(c.Start_Time)), info);
-  card.append(head);
+    function showAuthScreen(message = "", isOk = false) {
+      $("authScreen").classList.remove("hidden");
+      $("appScreen").classList.add("hidden");
+      const msgEl = $("authMsg");
+      if (message) {
+        msgEl.textContent = message;
+        msgEl.className = "auth-msg" + (isOk ? " ok" : "");
+      } else {
+        msgEl.className = "auth-msg hidden";
+      }
+    }
 
-  if (entry) {
-    card.dataset.status = entry.status;
-    const line = el('div', 'row logged');
-    const change = el('button', '', 'Change');
-    change.addEventListener('click', () => {
-      delete log.items[key];
-      unlocked.add(key);
-      saveLog();
-      renderSchedule();
-      toast('Choosing again adds a new row to your sheet');
+    function showAppScreen() {
+      $("authScreen").classList.add("hidden");
+      $("appScreen").classList.remove("hidden");
+      $("userEmailLabel").textContent = (state.session && state.session.email) || "";
+    }
+
+    function setAuthMode(mode) {
+      state.authMode = mode;
+      $("authTabLogin").classList.toggle("active", mode === "login");
+      $("authTabSignup").classList.toggle("active", mode === "signup");
+      $("authSubmitBtn").textContent = mode === "signup" ? "Create Account" : "Log In";
+      $("authPassword").autocomplete = mode === "signup" ? "new-password" : "current-password";
+      $("inviteGroup").classList.toggle("hidden", !(mode === "signup" && state.config.invite_required));
+      $("authMsg").className = "auth-msg hidden";
+    }
+
+    async function apiFetch(url, options = {}, _retried = false) {
+      const { skipAuth = false, ...fetchOpts } = options;
+      const headers = new Headers(fetchOpts.headers || {});
+
+      if (!skipAuth) {
+        if (!state.session) {
+          showAuthScreen("Session nahi mila — login kar le.");
+          throw new Error("Not authenticated");
+        }
+        if (Date.now() > state.session.expires_at - 60000) {
+          const ok = await refreshSessionToken();
+          if (!ok) {
+            clearSession();
+            showAuthScreen("Session expire ho gaya, dobara login kar le.");
+            throw new Error("Session expired");
+          }
+        }
+        headers.set("Authorization", `Bearer ${state.session.access_token}`);
+      }
+
+      const res = await fetch(url, { ...fetchOpts, headers });
+      if (res.status === 401 && !skipAuth && !_retried) {
+        const ok = await refreshSessionToken();
+        if (ok) return apiFetch(url, options, true);
+        clearSession();
+        showAuthScreen("Session expire ho gaya, dobara login kar le.");
+        throw new Error("Session expired");
+      }
+
+      let data = null;
+      try { data = await res.json(); } catch (_) {}
+      if (!res.ok) throw new Error((data && data.detail) || `Request failed (${res.status})`);
+      return data;
+    }
+
+    async function loadConfig() {
+      try {
+        state.config = await apiFetch("/api/config", { skipAuth: true });
+        setAuthMode(state.authMode);
+      } catch (e) {
+        showToast("Config load error: " + e.message, "err");
+      }
+    }
+
+    async function syncNotifBadge() {
+      const badge = $("notifBadge");
+      if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+        badge.textContent = "Unsupported";
+        badge.className = "badge err";
+        return;
+      }
+      if (Notification.permission === "denied") {
+        badge.textContent = "Blocked";
+        badge.className = "badge err";
+        return;
+      }
+      try {
+        const reg = await navigator.serviceWorker.register("/sw.js");
+        const sub = await reg.pushManager.getSubscription();
+        if (sub && Notification.permission === "granted") {
+          badge.textContent = "Enabled";
+          badge.className = "badge ok";
+        } else {
+          badge.textContent = "Not Enabled";
+          badge.className = "badge";
+        }
+      } catch (_) {
+        badge.textContent = "Not Enabled";
+        badge.className = "badge";
+      }
+    }
+
+    async function enableNotifications() {
+      if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+        showToast("Push notifications not supported in this browser", "err");
+        return;
+      }
+      const btn = $("enableNotifBtn");
+      btn.disabled = true;
+      try {
+        const perm = await Notification.requestPermission();
+        if (perm !== "granted") {
+          showToast("Permission allow nahi hui", "err");
+          await syncNotifBadge();
+          return;
+        }
+        await navigator.serviceWorker.register("/sw.js");
+        const reg = await navigator.serviceWorker.ready;
+        if (!state.config.vapid_public_key) await loadConfig();
+
+        let sub = await reg.pushManager.getSubscription();
+        if (!sub) {
+          sub = await reg.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: urlBase64ToUint8Array(state.config.vapid_public_key),
+          });
+        }
+        await apiFetch("/api/subscribe", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(sub.toJSON()),
+        });
+        showToast("Notifications enabled!", "ok");
+        await syncNotifBadge();
+      } catch (e) {
+        showToast("Notif error: " + e.message, "err");
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function loadSchedule() {
+      const btn = $("refreshBtn");
+      btn.disabled = true;
+      btn.textContent = "Refreshing...";
+      try {
+        state.schedule = await apiFetch("/api/schedule");
+        $("clockSub").textContent = `${state.schedule.day}, as of last refresh (IST)`;
+        renderRing();
+        renderToday();
+        renderWeek();
+      } catch (e) {
+        if (state.session) showToast("Schedule load failed: " + e.message, "err");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Refresh";
+      }
+    }
+
+    async function loadLogs() {
+      try {
+        const data = await apiFetch("/api/logs");
+        state.logs = data.logs || [];
+        renderLogs();
+      } catch (e) {
+        $("viewLogs").innerHTML = `<div class="empty">Logs load error: ${esc(e.message)}</div>`;
+      }
+    }
+
+    async function loadStats() {
+      try {
+        state.stats = await apiFetch("/api/stats");
+        renderStats();
+      } catch (e) {
+        $("viewStats").innerHTML = `<div class="empty">Stats load error: ${esc(e.message)}</div>`;
+      }
+    }
+
+    function renderRing() {
+      const classes = state.schedule.classes || [];
+      const logs = state.schedule.today_logs || {};
+      const total = classes.length;
+      const logged = classes.filter((c) => Boolean(logs[classKey(c.Subject, c.Type)])).length;
+      $("ringCount").textContent = `${logged}/${total}`;
+      const ratio = total > 0 ? logged / total : 0;
+      $("ringProgress").style.strokeDashoffset = String(RING_CIRCUMFERENCE * (1 - ratio));
+    }
+
+    function renderToday() {
+      const wrap = $("viewToday");
+      const classes = [...(state.schedule.classes || [])].sort((a, b) => timeToMins(a.Start_Time) - timeToMins(b.Start_Time));
+      const logs = state.schedule.today_logs || {};
+
+      if (classes.length === 0) {
+        wrap.innerHTML = `<div class="empty">Aaj (${esc(state.schedule.day || "today")}) koi class scheduled nahi hai 🎉</div>`;
+        return;
+      }
+
+      wrap.innerHTML = `<div class="list">${classes.map((c) => {
+        const key = classKey(c.Subject, c.Type);
+        const log = logs[key];
+        const statusCls = log ? log.status.toLowerCase() : "";
+        const isEditing = state.editingTodayKeys.has(key);
+        const w = Number(c.Weight || (isLabType(c.Type) ? 2 : 1));
+        const labCls = isLabType(c.Type) ? "lab" : "";
+
+        const statusButtons = `
+          <div class="action-row">
+            <button type="button" class="btn-sm btn-present" data-action="mark" data-status="Present">Present</button>
+            <button type="button" class="btn-sm btn-absent" data-action="mark" data-status="Absent">Absent</button>
+            <button type="button" class="btn-sm btn-cancelled" data-action="mark" data-status="Cancelled">Cancelled</button>
+          </div>`;
+
+        const bottom = log && !isEditing
+          ? `<div class="card-bottom">
+               <div class="log-text">Logged: ${esc(log.status)} at ${esc(log.at)}</div>
+               <div class="action-row">
+                 <button type="button" class="btn-sm" data-action="toggle-edit">Change</button>
+                 <button type="button" class="btn-sm btn-danger" data-action="undo">Undo</button>
+               </div>
+             </div>`
+          : `<div class="card-bottom">
+               <div class="log-text">${log ? `Currently: ${esc(log.status)} — pick new status` : "Not logged yet"}</div>
+               ${statusButtons}
+               ${log ? `<button type="button" class="btn-sm" data-action="toggle-edit">Cancel</button>` : ""}
+             </div>`;
+
+        return `
+          <div class="card ${esc(statusCls)}" data-subj="${esc(c.Subject)}" data-type="${esc(c.Type)}" data-weight="${w}">
+            <div class="card-top">
+              <div class="card-time">${esc(normalizeTime(c.Start_Time))}</div>
+              <div class="card-main">
+                <div class="card-subject">${esc(c.Subject)}</div>
+                <div class="pills">
+                  <span class="pill ${labCls}">${esc(c.Type)}</span>
+                  <span class="pill weight">${w} class${w > 1 ? "es" : ""}</span>
+                </div>
+              </div>
+            </div>
+            ${bottom}
+          </div>`;
+      }).join("")}</div>`;
+    }
+
+    function renderWeek() {
+      const wrap = $("viewWeek");
+      const all = state.schedule.all_classes || [];
+      const s = state.schedule.settings || {};
+      const modeText = (s.attendance_mode || s.mode || "separate") === "combined" ? "Combined" : "Separate";
+
+      const toolbar = `
+        <div class="week-toolbar">
+          <div class="field-sub">Mode: <strong>${esc(modeText)}</strong> • Theory ${esc(s.theory_weight || 1)}× • Lab ${esc(s.practical_weight || 2)}×</div>
+          <button type="button" class="btn-primary btn-sm" data-action="add-class">+ Add Class</button>
+        </div>`;
+
+      if (all.length === 0) {
+        wrap.innerHTML = toolbar + `<div class="empty">Abhi timetable khaali hai — photo upload kar ya <strong>+ Add Class</strong> daba.</div>`;
+        return;
+      }
+
+      const grouped = {};
+      for (const c of all) {
+        const d = normalizeDay(c.Day) || "Other";
+        if (!grouped[d]) grouped[d] = [];
+        grouped[d].push(c);
+      }
+
+      const days = [
+        ...DAY_ORDER.filter((d) => grouped[d]),
+        ...Object.keys(grouped).filter((d) => !DAY_ORDER.includes(d)),
+      ];
+
+      wrap.innerHTML = toolbar + days.map((day) => {
+        const list = [...grouped[day]].sort((a, b) => timeToMins(a.Start_Time) - timeToMins(b.Start_Time));
+        return `
+          <div class="day-heading">${esc(day)}</div>
+          <div class="list">${list.map((c) => {
+            const w = Number(c.Weight || (isLabType(c.Type) ? 2 : 1));
+            const labCls = isLabType(c.Type) ? "lab" : "";
+            return `
+              <div class="week-row" data-id="${esc(c.id)}">
+                <div class="card-time">${esc(normalizeTime(c.Start_Time))}</div>
+                <div class="week-row-info">
+                  <div class="week-row-title">${esc(c.Subject)}</div>
+                  <div class="pills">
+                    <span class="pill ${labCls}">${esc(c.Type)}</span>
+                    <span class="pill weight">${w}×</span>
+                  </div>
+                </div>
+                <div class="action-row">
+                  <button type="button" class="btn-sm" data-action="edit-class">Edit</button>
+                  <button type="button" class="btn-sm btn-danger" data-action="delete-class">Delete</button>
+                </div>
+              </div>`;
+          }).join("")}</div>`;
+      }).join("");
+    }
+
+    function formatLogDate(dateStr, dayName) {
+      const parts = String(dateStr || "").split("-").map(Number);
+      let label = dateStr || "Unknown date";
+      if (parts.length === 3 && parts.every((n) => !Number.isNaN(n))) {
+        const dt = new Date(parts[0], parts[1] - 1, parts[2]);
+        label = dt.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+      }
+      return dayName ? `${label} • ${dayName}` : label;
+    }
+
+    function csvCell(val) {
+      let s = String(val ?? "");
+      if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+      return `"${s.replace(/"/g, '""')}"`;
+    }
+
+    function exportLogsCsv() {
+      const logs = state.logs || [];
+      if (logs.length === 0) {
+        showToast("Download karne ke liye koi log nahi hai.", "err");
+        return;
+      }
+      const header = ["Date", "Day", "Subject", "Type", "Status", "Weight", "Marked At (IST)"];
+      const rows = logs.map((l) => [l.date, l.day, l.subject, l.type, l.status, l.weight, l.at]);
+      const csv = [header, ...rows].map((r) => r.map(csvCell).join(",")).join("\r\n");
+
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `attendance-logs-${todayIstDate()}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast("CSV download ho gayi!", "ok");
+    }
+
+    function renderLogs() {
+      const wrap = $("viewLogs");
+      const logs = state.logs;
+      if (!logs) {
+        wrap.innerHTML = `<div class="empty">Loading daily logs...</div>`;
+        return;
+      }
+
+      const toolbar = `
+        <div class="week-toolbar">
+          <div class="field-sub">Total: <strong>${logs.length}</strong> log${logs.length === 1 ? "" : "s"}</div>
+          <button type="button" class="btn-primary btn-sm" data-action="export-csv" ${logs.length === 0 ? "disabled" : ""}>Download CSV</button>
+        </div>`;
+
+      if (logs.length === 0) {
+        wrap.innerHTML = toolbar + `<div class="empty">Abhi tak koi daily log save nahi hui hai.</div>`;
+        return;
+      }
+
+      const grouped = new Map();
+      for (const l of logs) {
+        const key = l.date || "Unknown";
+        if (!grouped.has(key)) grouped.set(key, { day: l.day, items: [] });
+        grouped.get(key).items.push(l);
+      }
+
+      const sections = [...grouped.entries()].map(([dateStr, group]) => `
+        <div class="day-heading">${esc(formatLogDate(dateStr, group.day))}</div>
+        <div class="list">${group.items.map((l) => {
+          const labCls = isLabType(l.type) ? "lab" : "";
+          const statusCls = String(l.status || "").toLowerCase();
+          return `
+            <div class="week-row" data-log-id="${esc(l.id)}">
+              <div class="card-time">${esc(l.at || "--:--")}</div>
+              <div class="week-row-info">
+                <div class="week-row-title">${esc(l.subject)}</div>
+                <div class="pills">
+                  <span class="pill ${esc(statusCls)}">${esc(l.status)}</span>
+                  <span class="pill ${labCls}">${esc(l.type)}</span>
+                  <span class="pill weight">${esc(l.weight)}×</span>
+                </div>
+              </div>
+              <button type="button" class="btn-sm btn-danger" data-action="delete-log">Delete</button>
+            </div>`;
+        }).join("")}</div>`).join("");
+
+      wrap.innerHTML = toolbar + sections;
+    }
+
+    function renderStats() {
+      const wrap = $("viewStats");
+      if (!state.stats) {
+        wrap.innerHTML = `<div class="empty">Loading attendance stats...</div>`;
+        return;
+      }
+      const st = state.stats;
+      const pctTarget = Math.max(1, Math.min(99, Number(st.threshold || 80)));
+      const labW = st.practical_weight || 2;
+      const modeLabel = st.mode === "combined" ? "Combined (Theory + Lab)" : "Separate (Theory / Lab)";
+      const overallA = Number(st.overall.attended || 0);
+      const overallT = Number(st.overall.total || 0);
+      const overallBadge = overallT > 0
+        ? (100 * overallA >= pctTarget * overallT ? `On Track (≥${pctTarget}%)` : `Below ${pctTarget}% Target`)
+        : "No classes yet";
+
+      const overallHtml = `
+        <div class="stats-overall">
+          <div>
+            <div style="font-size:13px; font-weight:600; opacity:0.9;">Overall Attendance • Target ${pctTarget}%</div>
+            <div class="stats-meta">${esc(modeLabel)} • Theory ${esc(st.theory_weight)}×, Lab ${esc(labW)}×</div>
+            <div class="stats-meta">${overallA} / ${overallT} weighted classes • ${esc(overallBadge)}</div>
+          </div>
+          <div class="stats-big">${st.overall.percentage}%</div>
+        </div>`;
+
+      if (!st.subjects || st.subjects.length === 0) {
+        wrap.innerHTML = overallHtml + `<div class="empty">Abhi tak koi attendance log nahi hui hai.</div>`;
+        return;
+      }
+
+      const cards = st.subjects.map((sub) => {
+        const A = Number(sub.attended || 0);
+        const T = Number(sub.total || 0);
+        const pct = Number(sub.percentage || 0);
+        const isWarn = T > 0 && 100 * A < pctTarget * T;
+        let hint = "Sirf cancelled classes logged hain";
+        let hintCls = "";
+
+        if (T > 0) {
+          if (!isWarn) {
+            const canMiss = Math.floor((100 * A - pctTarget * T) / pctTarget);
+            hint = canMiss > 0
+              ? `Safe to miss ${canMiss} class${canMiss === 1 ? "" : "es"} (1 lab = ${labW} classes)`
+              : `Borderline — next class miss mat karna`;
+            hintCls = canMiss > 0 ? "ok" : "";
+          } else {
+            const need = Math.max(1, Math.ceil((pctTarget * T - 100 * A) / (100 - pctTarget)));
+            hint = `Need next ${need} class${need === 1 ? "" : "es"} to hit ${pctTarget}%`;
+            hintCls = "warn";
+          }
+        }
+
+        const labCls = isLabType(sub.type) ? "lab" : "";
+        return `
+          <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px;">
+              <div>
+                <div class="card-subject">${esc(sub.subject)}</div>
+                <div class="pills">
+                  <span class="pill ${labCls}">${esc(sub.type)}</span>
+                  ${sub.cancelled > 0 ? `<span class="pill">${sub.cancelled} cancelled</span>` : ""}
+                </div>
+              </div>
+              <div style="text-align:right;">
+                <div style="font-size:20px; font-weight:800; color:${isWarn ? "#b91c1c" : "#15803d"};">${pct}%</div>
+                <div style="font-size:12px; color:#64748b;">${A} / ${T}</div>
+              </div>
+            </div>
+            <div class="bar-bg"><div class="bar-fg ${isWarn ? "warn" : ""}" style="width:${Math.min(100, Math.max(0, pct))}%"></div></div>
+            <div class="hint ${hintCls}">${esc(hint)}</div>
+          </div>`;
+      }).join("");
+
+      wrap.innerHTML = overallHtml + `<div class="list">${cards}</div>`;
+    }
+
+    function switchTab(tab) {
+      state.activeTab = tab;
+      ["today", "week", "logs", "stats"].forEach((t) => {
+        $("tab" + t[0].toUpperCase() + t.slice(1)).classList.toggle("active", t === tab);
+        $("view" + t[0].toUpperCase() + t.slice(1)).classList.toggle("hidden", t !== tab);
+      });
+      if (tab === "logs") loadLogs();
+      if (tab === "stats") loadStats();
+    }
+
+    // ---------- Auth Wiring ----------
+    $("authTabLogin").addEventListener("click", () => setAuthMode("login"));
+    $("authTabSignup").addEventListener("click", () => setAuthMode("signup"));
+
+    $("authForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const email = $("authEmail").value.trim();
+      const password = $("authPassword").value;
+      const invite_code = $("authInvite").value.trim();
+      const btn = $("authSubmitBtn");
+      btn.disabled = true;
+      $("authMsg").className = "auth-msg hidden";
+
+      try {
+        const endpoint = state.authMode === "signup" ? "/api/auth/signup" : "/api/auth/login";
+        const body = state.authMode === "signup" ? { email, password, invite_code } : { email, password };
+        const data = await apiFetch(endpoint, {
+          skipAuth: true,
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+
+        if (data.email_confirmation_required) {
+          showAuthScreen(data.message || "Email confirm karke login kar!", true);
+          setAuthMode("login");
+          return;
+        }
+
+        saveSession(data, email);
+        $("authPassword").value = "";
+        showAppScreen();
+        await syncNotifBadge();
+        await loadSchedule();
+      } catch (err) {
+        showAuthScreen(err.message, false);
+      } finally {
+        btn.disabled = false;
+      }
     });
-    line.append(el('span', '', `Logged: ${entry.status} at ${entry.at}`), change);
-    card.append(line);
-  } else {
-    const marks = el('div', 'marks');
-    for (const status of ['Present', 'Absent', 'Cancelled']) {
-      const button = el('button', '', status);
-      button.dataset.v = status;
-      button.disabled = pending.has(key);
-      button.addEventListener('click', () => mark(c, status, marks));
-      marks.append(button);
-    }
-    card.append(marks);
-  }
-  return card;
-}
 
-async function mark(c, status, marks) {
-  const key = classKey(c);
-  if (pending.has(key)) return;
-  pending.add(key);
-  marks.querySelectorAll('button').forEach(b => b.disabled = true);
-  toast(`Logging ${c.Subject}…`, 'loading');
-  try {
-    await api('/api/mark', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ subject: c.Subject, class_type: c.Type || 'Theory', status })
+    // ---------- Today Actions ----------
+    $("viewToday").addEventListener("click", async (e) => {
+      const btn = e.target.closest("button[data-action]");
+      if (!btn) return;
+      const card = btn.closest(".card");
+      if (!card) return;
+      const subject = card.dataset.subj;
+      const classType = card.dataset.type;
+      const weight = Number(card.dataset.weight || 1);
+      const key = classKey(subject, classType);
+      const action = btn.dataset.action;
+
+      if (action === "toggle-edit") {
+        if (state.editingTodayKeys.has(key)) state.editingTodayKeys.delete(key);
+        else state.editingTodayKeys.add(key);
+        renderToday();
+        return;
+      }
+
+      if (action === "undo" && !confirm(`${subject} (${classType}) ki aaj ki log delete karein?`)) {
+        return;
+      }
+
+      btn.disabled = true;
+      try {
+        if (action === "mark") {
+          const status = btn.dataset.status;
+          await apiFetch("/api/mark", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ subject, class_type: classType, status, weight }),
+          });
+          state.editingTodayKeys.delete(key);
+          showToast(`${subject} marked ${status}`, "ok");
+        } else if (action === "undo") {
+          const qs = new URLSearchParams({ subject, class_type: classType });
+          await apiFetch(`/api/logs/today?${qs}`, { method: "DELETE" });
+          state.editingTodayKeys.delete(key);
+          showToast(`Deleted today's log for ${subject}`, "ok");
+        }
+        state.stats = null;
+        state.logs = null;
+        await loadSchedule();
+        if (state.activeTab === "logs") await loadLogs();
+        if (state.activeTab === "stats") await loadStats();
+      } catch (err) {
+        showToast(err.message, "err");
+      } finally {
+        btn.disabled = false;
+      }
     });
-    const at = new Intl.DateTimeFormat('en-IN', {
-      timeZone: 'Asia/Kolkata',
-      hour: '2-digit',
-      minute: '2-digit',
-      hourCycle: 'h23'
-    }).format(new Date());
-    unlocked.delete(key);
-    log.items[key] = { status, at };
-    if (schedule && schedule.today_logs) {
-      schedule.today_logs[logKey(c)] = { status, at };
+
+    // ---------- Logs Actions ----------
+    $("viewLogs").addEventListener("click", async (e) => {
+      const btn = e.target.closest("button[data-action]");
+      if (!btn) return;
+      if (btn.dataset.action === "export-csv") {
+        exportLogsCsv();
+        return;
+      }
+      if (btn.dataset.action === "delete-log") {
+        const row = btn.closest(".week-row");
+        if (!row) return;
+        const logId = row.dataset.logId;
+        const item = (state.logs || []).find((l) => l.id === logId);
+        if (!item) return;
+        if (!confirm(`${item.date} — ${item.subject} (${item.status}) delete karein?`)) return;
+        btn.disabled = true;
+        try {
+          await apiFetch(`/api/logs/${encodeURIComponent(logId)}`, { method: "DELETE" });
+          state.stats = null;
+          state.editingTodayKeys.delete(classKey(item.subject, item.type));
+          showToast("Log deleted", "ok");
+          await Promise.all([loadLogs(), loadSchedule()]);
+          if (state.activeTab === "stats") await loadStats();
+        } catch (err) {
+          showToast(err.message, "err");
+        } finally {
+          btn.disabled = false;
+        }
+      }
+    });
+
+    // ---------- Full Week Add / Edit / Delete ----------
+    function openClassModal(existing = null) {
+      const s = state.schedule.settings || {};
+      const thW = Number(s.theory_weight || 1);
+      const lbW = Number(s.practical_weight || 2);
+
+      if (existing) {
+        const dayVal = normalizeDay(existing.Day);
+        $("classModalTitle").textContent = "Edit Class";
+        $("editClassId").value = String(existing.id);
+        $("clsDay").value = DAY_ORDER.includes(dayVal) ? dayVal : "Monday";
+        $("clsTime").value = normalizeTime(existing.Start_Time);
+        $("clsSubject").value = existing.Subject || "";
+        $("clsType").value = isLabType(existing.Type) ? "Practical/Lab" : "Theory";
+        $("clsWeight").value = String(existing.Weight || (isLabType(existing.Type) ? lbW : thW));
+      } else {
+        const todayVal = normalizeDay(state.schedule.day);
+        $("classModalTitle").textContent = "Add Class";
+        $("editClassId").value = "";
+        $("clsDay").value = DAY_ORDER.includes(todayVal) ? todayVal : "Monday";
+        $("clsTime").value = "09:00";
+        $("clsSubject").value = "";
+        $("clsType").value = "Theory";
+        $("clsWeight").value = String(thW);
+      }
+      $("classModal").classList.remove("hidden");
     }
-    saveLog();
-    toast(`${c.Subject} marked ${status}`, 'success');
-  } catch (e) {
-    toast(e.message, 'error');
-  } finally {
-    pending.delete(key);
-    renderSchedule();
-  }
-}
 
-function renderSchedule() {
-  if (!schedule) return;
-  if (log.date !== istDate()) {
-    log = { date: istDate(), items: {} };
-    unlocked.clear();
-    saveLog();
-  }
-  const today = sorted(schedule.classes || []);
-  $('today').replaceChildren(...(today.length
-    ? today.map(classCard)
-    : [el('div', 'empty', 'No classes today. Enjoy the break.')]));
-
-  const done = today.filter(c => !!getEntry(c)).length;
-  $('ringText').textContent = `${done}/${today.length}`;
-  $('ring').style.setProperty('--p', today.length ? done / today.length * 100 : 0);
-  $('ring').setAttribute('aria-label', `${done} of ${today.length} classes logged today`);
-
-  const all = schedule.all_classes || [];
-  const groups = [];
-  for (const day of DAYS) {
-    const classes = sorted(all.filter(c => String(c.Day).trim().toLowerCase() === day.toLowerCase()));
-    if (!classes.length) continue;
-    const group = el('div', 'card week');
-    group.append(el('h3', '', day === schedule.day ? `${day} (today)` : day));
-    for (const c of classes) {
-      const item = el('div', 'item');
-      const type = el('div');
-      type.append(badge(c.Type));
-      item.append(el('div', 'time', formatTime(c.Start_Time)), el('div', 'subject', c.Subject), type);
-      group.append(item);
+    function closeClassModal() {
+      $("classModal").classList.add("hidden");
     }
-    groups.push(group);
-  }
-  $('week').replaceChildren(...(groups.length
-    ? groups
-    : [el('div', 'empty', 'No timetable yet. Upload a photo below to add one.')]));
-}
 
-async function loadSchedule() {
-  const id = ++requestId;
-  $('refresh').disabled = true;
-  $('refresh').textContent = 'Refreshing…';
-  try {
-    const data = await api('/api/schedule');
-    if (id !== requestId) return;
-    schedule = data;
-    $('scheduleError').hidden = true;
-    $('clock').textContent = data.time;
-    $('day').textContent = `${data.day}, as of last refresh (IST)`;
-    renderSchedule();
-  } catch (e) {
-    if (id !== requestId) return;
-    const retry = el('button', '', 'Try again');
-    retry.addEventListener('click', loadSchedule);
-    const box = $('scheduleError');
-    box.replaceChildren(el('div', '', `Could not load the schedule. ${e.message}`), retry);
-    box.hidden = false;
-    if (!schedule) $('day').textContent = 'Schedule unavailable';
-  } finally {
-    if (id === requestId) {
-      $('refresh').disabled = false;
-      $('refresh').textContent = 'Refresh';
+    $("clsType").addEventListener("change", () => {
+      const s = state.schedule.settings || {};
+      const isLab = isLabType($("clsType").value);
+      $("clsWeight").value = String(isLab ? (s.practical_weight || 2) : (s.theory_weight || 1));
+    });
+
+    $("viewWeek").addEventListener("click", async (e) => {
+      const btn = e.target.closest("button[data-action]");
+      if (!btn) return;
+      const action = btn.dataset.action;
+
+      if (action === "add-class") {
+        openClassModal(null);
+        return;
+      }
+
+      const row = btn.closest(".week-row");
+      if (!row) return;
+      const classId = row.dataset.id;
+      const item = (state.schedule.all_classes || []).find((c) => c.id === classId);
+      if (!item) return;
+
+      if (action === "edit-class") {
+        openClassModal(item);
+      } else if (action === "delete-class") {
+        if (!confirm(`${item.Day} ${item.Start_Time} — ${item.Subject} (${item.Type}) delete karein?`)) return;
+        btn.disabled = true;
+        try {
+          await apiFetch(`/api/timetable/class/${encodeURIComponent(classId)}`, { method: "DELETE" });
+          showToast(`${item.Subject} deleted`, "ok");
+          await loadSchedule();
+        } catch (err) {
+          showToast(err.message, "err");
+        } finally {
+          btn.disabled = false;
+        }
+      }
+    });
+
+    $("classForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const classId = $("editClassId").value.trim();
+      const payload = {
+        day: $("clsDay").value,
+        start_time: normalizeTime($("clsTime").value),
+        subject: $("clsSubject").value.trim(),
+        type: $("clsType").value,
+        weight: Math.max(1, Number($("clsWeight").value || 1)),
+      };
+      if (!payload.subject) return;
+
+      $("classSaveBtn").disabled = true;
+      try {
+        if (classId) {
+          await apiFetch(`/api/timetable/class/${encodeURIComponent(classId)}`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+          showToast("Class updated!", "ok");
+        } else {
+          await apiFetch("/api/timetable/class", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+          showToast("Class added!", "ok");
+        }
+        closeClassModal();
+        await loadSchedule();
+      } catch (err) {
+        showToast(err.message, "err");
+      } finally {
+        $("classSaveBtn").disabled = false;
+      }
+    });
+
+    // ---------- Settings Modal ----------
+    function openSettingsModal() {
+      const s = state.schedule.settings || {};
+      $("setMode").value = s.attendance_mode || s.mode || "separate";
+      $("setTheoryW").value = String(s.theory_weight || 1);
+      $("setLabW").value = String(s.practical_weight || 2);
+      $("setThreshold").value = String(s.threshold || 80);
+      $("settingsEmail").textContent = (state.session && state.session.email) || "";
+
+      const limit = Number(state.config.ai_scan_limit || 0);
+      if (limit > 0) {
+        const used = s.ai_scans_date === todayIstDate() ? Number(s.ai_scans_count || 0) : 0;
+        $("aiUsageNote").textContent = `AI Timetable Scans today: ${used} / ${limit}`;
+      } else {
+        $("aiUsageNote").textContent = "";
+      }
+      $("settingsModal").classList.remove("hidden");
     }
-  }
-}
 
-$('refresh').addEventListener('click', loadSchedule);
+    function closeSettingsModal() {
+      $("settingsModal").classList.add("hidden");
+    }
 
-function showTab(week) {
-  $('today').hidden = week;
-  $('week').hidden = !week;
-  $('tabToday').setAttribute('aria-selected', !week);
-  $('tabWeek').setAttribute('aria-selected', week);
-}
-$('tabToday').addEventListener('click', () => showTab(false));
-$('tabWeek').addEventListener('click', () => showTab(true));
+    $("settingsForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      $("settingsSaveBtn").disabled = true;
+      try {
+        await apiFetch("/api/settings", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            attendance_mode: $("setMode").value,
+            theory_weight: Math.max(1, Number($("setTheoryW").value || 1)),
+            practical_weight: Math.max(1, Number($("setLabW").value || 2)),
+            threshold: Math.max(1, Math.min(99, Number($("setThreshold").value || 80))),
+          }),
+        });
+        closeSettingsModal();
+        state.stats = null;
+        showToast("Settings saved!", "ok");
+        await loadSchedule();
+        if (state.activeTab === "stats") await loadStats();
+      } catch (err) {
+        showToast(err.message, "err");
+      } finally {
+        $("settingsSaveBtn").disabled = false;
+      }
+    });
 
-/* Upload */
-let selected = null;
-let uploading = false;
+    $("logoutBtn").addEventListener("click", async () => {
+      try {
+        await apiFetch("/api/auth/logout", { method: "POST" });
+      } catch (_) {}
+      closeSettingsModal();
+      clearSession();
+      showAuthScreen("Logged out.", true);
+    });
 
-function resetUploadPreview() {
-  if ($('preview').src.startsWith('blob:')) URL.revokeObjectURL($('preview').src);
-  $('preview').removeAttribute('src');
-  $('preview').hidden = true;
-  $('dropText').textContent = 'Tap to choose or drop an image here';
-}
+    // ---------- Smart Timetable Upload Wizard ----------
+    function getUniqueBatches(parsed) {
+      const set = new Set();
+      (parsed.batches || []).forEach((b) => {
+        const nb = normalizeBatch(b);
+        if (nb !== "ALL") set.add(nb);
+      });
+      (parsed.classes || []).forEach((c) => {
+        const nb = normalizeBatch(c.batch);
+        if (nb !== "ALL") set.add(nb);
+      });
+      return [...set].sort();
+    }
 
-function selectFile(file) {
-  if (!file || uploading) return;
-  if (!file.type.startsWith('image/')) return toast('Please choose an image file', 'error');
-  selected = file;
-  if ($('preview').src.startsWith('blob:')) URL.revokeObjectURL($('preview').src);
-  $('preview').src = URL.createObjectURL(file);
-  $('preview').hidden = false;
-  $('dropText').textContent = file.name;
-  $('parse').disabled = false;
-  $('result').textContent = '';
-}
+    function getElectiveGroups(parsed) {
+      const groups = new Map();
+      const addItem = (grpRaw, subjRaw) => {
+        const grp = normalizeGroup(grpRaw);
+        const subj = String(subjRaw || "").trim();
+        if (!grp || !subj) return;
+        if (!groups.has(grp)) groups.set(grp, new Map());
+        groups.get(grp).set(subj.toLowerCase(), subj);
+      };
+      (parsed.electives || []).forEach((e) => addItem(e.group, e.subject));
+      (parsed.classes || []).forEach((c) => addItem(c.elective_group, c.subject));
+      return [...groups.entries()].map(([group, subjMap]) => ({
+        group,
+        subjects: [...subjMap.values()].sort(),
+      }));
+    }
 
-$('file').addEventListener('change', e => selectFile(e.target.files[0]));
-['dragenter', 'dragover', 'dragleave', 'drop'].forEach(type =>
-  $('drop').addEventListener(type, e => {
-    e.preventDefault();
-    $('drop').classList.toggle('over', type === 'dragenter' || type === 'dragover');
-    if (type === 'drop') selectFile(e.dataTransfer.files[0]);
-  }));
-['dragover', 'drop'].forEach(type => window.addEventListener(type, e => e.preventDefault()));
+    function electiveKey(group, subj) {
+      return `${normalizeGroup(group).toLowerCase()}||${String(subj || "").trim().toLowerCase()}`;
+    }
 
-$('parse').addEventListener('click', async () => {
-  if (!selected || uploading) return;
-  uploading = true;
-  $('parse').disabled = $('file').disabled = true;
-  $('parse').replaceChildren(el('span', 'spin'), 'Reading timetable…');
-  $('result').textContent = '';
-  toast('Gemini is reading your timetable…', 'loading');
-  try {
-    const form = new FormData();
-    form.append('file', selected);
-    const { count, classes = [] } = await api('/api/upload-timetable', { method: 'POST', body: form });
-    const names = [...new Set(classes.map(c => c.Subject))];
-    $('result').textContent = `Saved ${count} classes: ${names.slice(0, 5).join(', ')}${names.length > 5 ? ` and ${names.length - 5} more` : ''}`;
-    toast('Timetable updated', 'success');
-    selected = null;
-    $('file').value = '';
-    resetUploadPreview();
-    await loadSchedule();
-  } catch (e) {
-    toast(e.message, 'error');
-  } finally {
-    uploading = false;
-    $('file').disabled = false;
-    $('parse').disabled = !selected;
-    $('parse').textContent = 'Parse & Save Timetable';
-  }
-});
+    function getFilteredPreviewItems() {
+      if (!state.parsed) return [];
+      const thW = Math.max(1, Number(state.wizardTheoryW || 1));
+      const lbW = Math.max(1, Number(state.wizardLabW || 2));
 
-document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) { loadSchedule(); checkPush(); }
-});
+      return (state.parsed.classes || [])
+        .map((c, idx) => ({ c, idx }))
+        .filter(({ c }) => {
+          const b = normalizeBatch(c.batch);
+          const batchOk = b === "ALL" || !state.selectedBatch || b === state.selectedBatch;
+          const grp = normalizeGroup(c.elective_group);
+          const elecOk = !grp || state.checkedElectives.has(electiveKey(grp, c.subject));
+          return batchOk && elecOk;
+        })
+        .sort((a, b) => {
+          const dDiff = dayRank(a.c.day) - dayRank(b.c.day);
+          return dDiff !== 0 ? dDiff : timeToMins(a.c.start_time) - timeToMins(b.c.start_time);
+        })
+        .map(({ c, idx }) => ({
+          idx,
+          day: normalizeDay(c.day),
+          start_time: normalizeTime(c.start_time),
+          subject: String(c.subject || "").trim(),
+          type: isLabType(c.type) ? "Practical/Lab" : "Theory",
+          weight: isLabType(c.type) ? lbW : thW,
+        }));
+    }
 
-loadConfig().catch(e => {
-  $('sheet').disabled = true;
-  toast(`Could not load settings. ${e.message}`, 'error');
-});
-loadSchedule();
-checkPush();
-</script>
+    function renderWizardPreview() {
+      const container = $("wizardPreview");
+      if (!container) return;
+      const items = getFilteredPreviewItems();
+      const activeCount = items.filter((it) => !state.excludedPreviewIdx.has(it.idx)).length;
+      $("wizardCount").textContent = `${activeCount} class${activeCount === 1 ? "" : "es"} selected`;
+
+      if (items.length === 0) {
+        container.innerHTML = `<div class="field-sub" style="padding:10px 0;">Abhi koi class match nahi hui — apna batch/elective check kar.</div>`;
+        return;
+      }
+
+      container.innerHTML = items.map((it) => {
+        const checked = !state.excludedPreviewIdx.has(it.idx);
+        return `
+          <label class="preview-item">
+            <input type="checkbox" data-preview-idx="${it.idx}" ${checked ? "checked" : ""} />
+            <span style="min-width:74px; font-weight:600; color:#475569;">${esc(it.day.slice(0, 3))} ${esc(it.start_time)}</span>
+            <span style="flex:1; font-weight:700;">${esc(it.subject)}</span>
+            <span class="pill ${isLabType(it.type) ? "lab" : ""}">${esc(it.type === "Practical/Lab" ? "Lab" : "Theory")}</span>
+            <span class="pill weight">${it.weight}×</span>
+          </label>`;
+      }).join("");
+    }
+
+    function openWizard(parsed) {
+      state.parsed = parsed;
+      const batches = getUniqueBatches(parsed);
+      const elecGroups = getElectiveGroups(parsed);
+      const s = state.schedule.settings || {};
+
+      state.selectedBatch = batches[0] || "";
+      state.checkedElectives = new Set();
+      elecGroups.forEach((g) => {
+        if (g.subjects.length === 1) state.checkedElectives.add(electiveKey(g.group, g.subjects[0]));
+      });
+      state.wizardMode = s.attendance_mode || s.mode || "separate";
+      state.wizardTheoryW = Number(s.theory_weight || 1);
+      state.wizardLabW = Number(s.practical_weight || 2);
+      state.excludedPreviewIdx = new Set();
+
+      let html = `<div class="warn-note">Save karne par purani Timetable rows replace ho jayengi (Logs safe rahenge).</div>`;
+
+      if (batches.length > 0) {
+        html += `
+          <div class="field-group">
+            <div class="field-label">1. Apna Batch select kar</div>
+            <div class="choice-wrap">
+              ${batches.map((b) => `
+                <label class="choice-chip">
+                  <input type="radio" name="wizBatch" value="${esc(b)}" ${b === state.selectedBatch ? "checked" : ""} />
+                  Batch ${esc(b)}
+                </label>`).join("")}
+            </div>
+          </div>`;
+      }
+
+      if (elecGroups.length > 0) {
+        html += `
+          <div class="field-group">
+            <div class="field-label">${batches.length > 0 ? "2." : "1."} Apne Electives tick kar</div>
+            <div class="field-sub">Jinka checkbox ticked hoga sirf wahi timetable mein save honge.</div>
+            <div style="display:flex; flex-direction:column; gap:8px; margin-top:4px;">
+              ${elecGroups.map((g) => `
+                <div class="elective-group">
+                  <div class="elective-title">${esc(g.group)}</div>
+                  <div class="choice-wrap">
+                    ${g.subjects.map((subj) => {
+                      const k = electiveKey(g.group, subj);
+                      return `
+                        <label class="choice-chip">
+                          <input type="checkbox" data-elec-key="${esc(k)}" ${state.checkedElectives.has(k) ? "checked" : ""} />
+                          ${esc(subj)}
+                        </label>`;
+                    }).join("")}
+                  </div>
+                </div>`).join("")}
+            </div>
+          </div>`;
+      }
+
+      html += `
+        <div class="field-group">
+          <div class="field-label">Attendance Counting Rules</div>
+          <div class="choice-wrap">
+            <label class="choice-chip">
+              <input type="radio" name="wizMode" value="separate" ${state.wizardMode === "separate" ? "checked" : ""} />
+              Theory & Practical alag-alag
+            </label>
+            <label class="choice-chip">
+              <input type="radio" name="wizMode" value="combined" ${state.wizardMode === "combined" ? "checked" : ""} />
+              Combined per subject
+            </label>
+          </div>
+          <div class="row-2" style="margin-top:8px;">
+            <div class="field-group">
+              <label class="field-label" for="wizTheoryW">Theory = kitni classes</label>
+              <input id="wizTheoryW" type="number" min="1" max="10" value="${state.wizardTheoryW}" />
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="wizLabW">Practical/Lab = kitni classes</label>
+              <input id="wizLabW" type="number" min="1" max="10" value="${state.wizardLabW}" />
+            </div>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <div class="field-label">Preview (save se pehle check kar le)</div>
+          <div id="wizardPreview" class="preview-list"></div>
+        </div>`;
+
+      $("wizardBody").innerHTML = html;
+      renderWizardPreview();
+      $("wizardModal").classList.remove("hidden");
+    }
+
+    function closeWizard() {
+      $("wizardModal").classList.add("hidden");
+    }
+
+    $("wizardBody").addEventListener("change", (e) => {
+      const el = e.target;
+      if (el.name === "wizBatch") {
+        state.selectedBatch = el.value;
+        state.excludedPreviewIdx.clear();
+        renderWizardPreview();
+      } else if (el.dataset.elecKey) {
+        if (el.checked) state.checkedElectives.add(el.dataset.elecKey);
+        else state.checkedElectives.delete(el.dataset.elecKey);
+        state.excludedPreviewIdx.clear();
+        renderWizardPreview();
+      } else if (el.name === "wizMode") {
+        state.wizardMode = el.value;
+      } else if (el.dataset.previewIdx !== undefined) {
+        const idx = Number(el.dataset.previewIdx);
+        if (el.checked) state.excludedPreviewIdx.delete(idx);
+        else state.excludedPreviewIdx.add(idx);
+        renderWizardPreview();
+      }
+    });
+
+    $("wizardBody").addEventListener("input", (e) => {
+      if (e.target.id === "wizTheoryW") {
+        state.wizardTheoryW = Math.max(1, Number(e.target.value || 1));
+        renderWizardPreview();
+      } else if (e.target.id === "wizLabW") {
+        state.wizardLabW = Math.max(1, Number(e.target.value || 2));
+        renderWizardPreview();
+      }
+    });
+
+    $("wizardSaveBtn").addEventListener("click", async () => {
+      const chosen = getFilteredPreviewItems()
+        .filter((it) => !state.excludedPreviewIdx.has(it.idx))
+        .map(({ day, start_time, subject, type, weight }) => ({ day, start_time, subject, type, weight }));
+
+      if (chosen.length === 0) {
+        showToast("Kam se kam 1 class select kar", "err");
+        return;
+      }
+      const btn = $("wizardSaveBtn");
+      btn.disabled = true;
+      try {
+        await apiFetch("/api/save-timetable", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            classes: chosen,
+            attendance_mode: state.wizardMode,
+            theory_weight: Math.max(1, Number(state.wizardTheoryW || 1)),
+            practical_weight: Math.max(1, Number(state.wizardLabW || 2)),
+          }),
+        });
+        closeWizard();
+        state.stats = null;
+        showToast(`Saved ${chosen.length} classes!`, "ok");
+        await loadSchedule();
+        if (state.activeTab === "stats") await loadStats();
+      } catch (err) {
+        showToast(err.message, "err");
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    // ---------- Top Controls Wiring ----------
+    $("enableNotifBtn").addEventListener("click", enableNotifications);
+
+    $("testPushBtn").addEventListener("click", async () => {
+      const btn = $("testPushBtn");
+      btn.disabled = true;
+      try {
+        await apiFetch("/api/test-push", { method: "POST" });
+        showToast("Test push sent!", "ok");
+      } catch (e) {
+        showToast(e.message, "err");
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    $("settingsBtn").addEventListener("click", openSettingsModal);
+    $("uploadBtn").addEventListener("click", () => $("ttFileInput").click());
+
+    $("ttFileInput").addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const btn = $("uploadBtn");
+      btn.disabled = true;
+      btn.textContent = "Reading...";
+      try {
+        const fd = new FormData();
+        fd.append("file", file);
+        const parsed = await apiFetch("/api/parse-timetable", { method: "POST", body: fd });
+        openWizard(parsed);
+        if (parsed.scans_limit > 0) {
+          const left = Math.max(0, parsed.scans_limit - parsed.scans_used);
+          showToast(`Timetable parsed! (${left} AI scan${left === 1 ? "" : "s"} left today)`, "ok");
+        }
+      } catch (err) {
+        showToast(err.message, "err");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Upload Timetable";
+        $("ttFileInput").value = "";
+      }
+    });
+
+    $("refreshBtn").addEventListener("click", () => {
+      loadSchedule();
+      if (state.activeTab === "logs") loadLogs();
+      if (state.activeTab === "stats") loadStats();
+    });
+
+    document.querySelectorAll(".tab-btn[data-tab]").forEach((b) => {
+      b.addEventListener("click", () => switchTab(b.dataset.tab));
+    });
+
+    $("wizardCloseBtn").addEventListener("click", closeWizard);
+    $("wizardCancelBtn").addEventListener("click", closeWizard);
+    $("classCloseBtn").addEventListener("click", closeClassModal);
+    $("classCancelBtn").addEventListener("click", closeClassModal);
+    $("settingsCloseBtn").addEventListener("click", closeSettingsModal);
+    $("settingsCancelBtn").addEventListener("click", closeSettingsModal);
+
+    // ---------- Boot ----------
+    updateClock();
+    setInterval(updateClock, 15000);
+
+    (async () => {
+      await loadConfig();
+      const saved = loadSavedSession();
+      if (saved) {
+        state.session = saved;
+        showAppScreen();
+        await syncNotifBadge();
+        await loadSchedule();
+      } else {
+        showAuthScreen();
+      }
+    })();
+  </script>
 </body>
 </html>
