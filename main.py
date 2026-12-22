@@ -1,6 +1,7 @@
 import json
 import os
 from datetime import datetime
+from math import gcd
 from typing import Optional
 from zoneinfo import ZoneInfo
 
@@ -24,6 +25,9 @@ VAPID_PUBLIC_KEY = os.getenv("VAPID_PUBLIC_KEY")
 VAPID_PRIVATE_KEY = os.getenv("VAPID_PRIVATE_KEY")
 VAPID_EMAIL = os.getenv("VAPID_EMAIL", "mailto:admin@example.com")
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+
+# Sheet rule threshold (matches "Rule: 80% Minimum Threshold" — change to 75 if needed)
+MIN_ATTENDANCE_PCT = 80
 
 # Tracks notifications already sent today so cron does not send duplicates
 SENT_TODAY: set[tuple[str, str, str, str]] = set()
@@ -90,6 +94,158 @@ def resolve_weight(raw_weight, class_type: str, settings: dict) -> int:
         return max(1, int(settings.get(key) or ("2" if is_lab else "1")))
     except ValueError:
         return 2 if is_lab else 1
+
+
+def _threshold_ratio(pct: int) -> tuple[int, int]:
+    pct = max(1, min(99, int(pct)))
+    g = gcd(pct, 100)
+    return pct // g, 100 // g
+
+
+def sync_attendance_tracker(sheet, settings: Optional[dict] = None) -> dict:
+    """Rebuilds the Attendance Tracker tab from Timetable using live formulas linked to Logs."""
+    try:
+        ws = sheet.worksheet("Attendance Tracker")
+    except gspread.WorksheetNotFound:
+        return {"status": "skipped", "reason": "Attendance Tracker tab not found"}
+
+    if settings is None:
+        settings = get_settings(sheet)
+
+    th_w = resolve_weight(None, "Theory", settings)
+    lb_w = resolve_weight(None, "Practical/Lab", settings)
+    pct = max(1, min(99, int(MIN_ATTENDANCE_PCT)))
+    num, den = _threshold_ratio(pct)
+    thresh_dec = pct / 100
+
+    tt_rows = sheet.worksheet("Timetable").get_all_records()
+
+    # Collect unique (Subject, Type) components and unique Subjects
+    seen_comp: dict[tuple[str, str], tuple[str, str]] = {}
+    seen_subj: dict[str, str] = {}
+    for r in tt_rows:
+        subj = str(r.get("Subject", "")).strip()
+        if not subj:
+            continue
+        raw_type = str(r.get("Type", "")).strip() or "Theory"
+        c_type = "Practical/Lab" if any(k in raw_type.lower() for k in ("lab", "practical")) else "Theory"
+        c_key = (subj.lower(), c_type.lower())
+        if c_key not in seen_comp:
+            seen_comp[c_key] = (subj, c_type)
+        if subj.lower() not in seen_subj:
+            seen_subj[subj.lower()] = subj
+
+    if not seen_comp:
+        return {"status": "skipped", "reason": "Timetable is empty"}
+
+    components = sorted(
+        seen_comp.values(),
+        key=lambda x: (x[0].lower(), 0 if x[1] == "Theory" else 1),
+    )
+    subjects = sorted(seen_subj.values(), key=lambda s: s.lower())
+
+    n_comp = len(components)
+    n_subj = len(subjects)
+    comp_start = 10
+    last_comp = comp_start + n_comp - 1
+    comp_total = last_comp + 1
+
+    comb_banner = comp_total + 2
+    comb_header = comb_banner + 1
+    comb_start = comb_header + 1
+    last_comb = comb_start + n_subj - 1
+    comb_total = last_comb + 1
+
+    # Fallback-safe weight expression: uses Logs!G if present, else Theory/Lab default weight
+    fallback_w = f'IF(REGEXMATCH(LOWER(Logs!$D$2:$D),"lab|practical"),{lb_w},{th_w})'
+    weight_expr = f'IF(Logs!$G$2:$G="",{fallback_w},IFERROR(VALUE(Logs!$G$2:$G),{fallback_w}))'
+
+    comp_rows = [
+        ["Subject", "Type", "Total Conducted", "Total Attended", "Attendance %", "Status", "Safe to Miss", "Classes to Recover"]
+    ]
+    for i, (subj, c_type) in enumerate(components):
+        r = comp_start + i
+        subj_match = f'(LOWER(TRIM(Logs!$C$2:$C))=LOWER(TRIM(B{r})))'
+        type_match = f'(IF(TRIM(Logs!$D$2:$D)="","theory",LOWER(TRIM(Logs!$D$2:$D)))=LOWER(TRIM(C{r})))'
+        conducted_f = (
+            f'=IF(B{r}="","",ARRAYFORMULA(SUM({subj_match}*{type_match}'
+            f'*((Logs!$E$2:$E="Present")+(Logs!$E$2:$E="Absent"))*{weight_expr})))'
+        )
+        attended_f = (
+            f'=IF(B{r}="","",ARRAYFORMULA(SUM({subj_match}*{type_match}'
+            f'*(Logs!$E$2:$E="Present")*{weight_expr})))'
+        )
+        pct_f = f'=IF(D{r}=0,0,E{r}/D{r})'
+        status_f = f'=IF(D{r}=0,"No Classes",IF(F{r}>={thresh_dec},"On Track","Below {pct}%"))'
+        safe_f = f'=IF(D{r}=0,0,FLOOR(MAX(0,({den}*E{r}-{num}*D{r})/{num}),1))'
+        rec_f = f'=IF(D{r}=0,0,CEILING(MAX(0,({num}*D{r}-{den}*E{r})/{den - num}),1))'
+        comp_rows.append([subj, c_type, conducted_f, attended_f, pct_f, status_f, safe_f, rec_f])
+
+    comp_rows.append([
+        "Total",
+        "",
+        f"=SUM(D{comp_start}:D{last_comp})",
+        f"=SUM(E{comp_start}:E{last_comp})",
+        f"=IF(D{comp_total}=0,0,E{comp_total}/D{comp_total})",
+        f'=IF(D{comp_total}=0,"No Classes",IF(F{comp_total}>={thresh_dec},"On Track","Below {pct}%"))',
+        f"=SUM(H{comp_start}:H{last_comp})",
+        f"=SUM(I{comp_start}:I{last_comp})",
+    ])
+
+    comb_rows = [
+        ["Combined Subject Summary (Theory + Practical/Lab)", "", "", "", "", "", ""],
+        ["Subject", "Total Conducted", "Total Attended", "Combined %", "Status", "Safe to Miss", "Classes to Recover"],
+    ]
+    for i, subj in enumerate(subjects):
+        r = comb_start + i
+        c_cond = f"=SUMIF($B${comp_start}:$B${last_comp},B{r},$D${comp_start}:$D${last_comp})"
+        c_att = f"=SUMIF($B${comp_start}:$B${last_comp},B{r},$E${comp_start}:$E${last_comp})"
+        c_pct = f"=IF(C{r}=0,0,D{r}/C{r})"
+        c_status = f'=IF(C{r}=0,"No Classes",IF(E{r}>={thresh_dec},"On Track","Below {pct}%"))'
+        c_safe = f"=IF(C{r}=0,0,FLOOR(MAX(0,({den}*D{r}-{num}*C{r})/{num}),1))"
+        c_rec = f"=IF(C{r}=0,0,CEILING(MAX(0,({num}*C{r}-{den}*D{r})/{den - num}),1))"
+        comb_rows.append([subj, c_cond, c_att, c_pct, c_status, c_safe, c_rec])
+
+    comb_rows.append([
+        "Overall Total",
+        f"=SUM(C{comb_start}:C{last_comb})",
+        f"=SUM(D{comb_start}:D{last_comb})",
+        f"=IF(C{comb_total}=0,0,D{comb_total}/C{comb_total})",
+        f'=IF(C{comb_total}=0,"No Classes",IF(E{comb_total}>={thresh_dec},"On Track","Below {pct}%"))',
+        f"=SUM(G{comb_start}:G{last_comb})",
+        f"=SUM(H{comb_start}:H{last_comb})",
+    ])
+
+    # Clears old table values (keeps styling, merges, and floating chart intact)
+    clear_end = max(100, comb_total + 10)
+    ws.batch_clear([f"B9:I{clear_end}"])
+
+    updates = [
+        {"range": f"B9:I{comp_total}", "values": comp_rows},
+        {"range": f"B{comb_banner}:H{comb_total}", "values": comb_rows},
+        {"range": "B5", "values": [[f"=IF(D{comp_total}=0,0,E{comp_total}/D{comp_total})"]]},
+        {"range": "D5", "values": [[f'=E{comp_total}&" / "&D{comp_total}']]},
+        {"range": "D6", "values": [[f'=IF(D{comp_total}=0,"No classes yet",IF(B5>={thresh_dec},"Above {pct}% Target","Below {pct}% Target"))']]},
+        {"range": "F5", "values": [[f'=COUNTIF(G{comp_start}:G{last_comp},"Below {pct}%")']]},
+        {"range": "F6", "values": [[f'="of "&COUNTA(B{comp_start}:B{last_comp})&" Theory/Lab components"']]},
+        {"range": "H5", "values": [[f'=COUNTIF(F{comb_start}:F{last_comb},"Below {pct}%")']]},
+        {"range": "H6", "values": [[f'="of "&COUNTA(B{comb_start}:B{last_comb})&" total subjects"']]},
+    ]
+    ws.batch_update(updates, value_input_option="USER_ENTERED")
+
+    return {
+        "status": "synced",
+        "components": n_comp,
+        "subjects": n_subj,
+        "combined_range": f"B{comb_header}:E{last_comb}",
+    }
+
+
+def _safe_sync_tracker(sheet, settings: Optional[dict] = None) -> dict:
+    try:
+        return sync_attendance_tracker(sheet, settings)
+    except Exception as e:
+        return {"status": "error", "error": str(e)}
 
 
 def get_today_logs(sheet, today_str: str) -> dict:
@@ -199,6 +355,16 @@ def get_config():
         "vapid_public_key": VAPID_PUBLIC_KEY,
         "sheet_url": f"https://docs.google.com/spreadsheets/d/{SHEET_ID}/edit",
     }
+
+
+@app.get("/api/sync-tracker")
+def manual_sync_tracker():
+    """Manually syncs the Attendance Tracker tab with current Timetable + live Logs formulas."""
+    sheet = get_sheet()
+    result = sync_attendance_tracker(sheet)
+    if result.get("status") == "skipped":
+        raise HTTPException(status_code=400, detail=result.get("reason", "Could not sync tracker"))
+    return result
 
 
 @app.post("/api/subscribe")
@@ -531,11 +697,12 @@ def save_timetable(req: SaveTimetableRequest):
         raise HTTPException(status_code=400, detail="No classes selected to save.")
 
     sheet = get_sheet()
-    save_settings(sheet, {
+    new_settings = {
         "attendance_mode": req.attendance_mode,
         "theory_weight": str(req.theory_weight),
         "practical_weight": str(req.practical_weight),
-    })
+    }
+    save_settings(sheet, new_settings)
 
     ws = sheet.worksheet("Timetable")
     ws.clear()
@@ -555,7 +722,13 @@ def save_timetable(req: SaveTimetableRequest):
         raise HTTPException(status_code=400, detail="No valid classes to save.")
 
     ws.update(range_name=f"A1:E{len(rows)}", values=rows, value_input_option="RAW")
-    return {"status": "saved", "count": len(rows) - 1, "attendance_mode": req.attendance_mode}
+    tracker = _safe_sync_tracker(sheet, new_settings)
+    return {
+        "status": "saved",
+        "count": len(rows) - 1,
+        "attendance_mode": req.attendance_mode,
+        "tracker": tracker,
+    }
 
 
 # ---------- Manual Timetable Add / Edit / Delete ----------
@@ -578,7 +751,8 @@ def add_timetable_class(slot: ClassSlotInput):
     w = resolve_weight(slot.weight, c_type, settings)
     row = [day, start_time, subject, c_type, w]
     ws.append_row(row, value_input_option="RAW")
-    return {"status": "added", "row": row}
+    tracker = _safe_sync_tracker(sheet, settings)
+    return {"status": "added", "row": row, "tracker": tracker}
 
 
 @app.put("/api/timetable/class/{row_num}")
@@ -606,20 +780,23 @@ def update_timetable_class(row_num: int, slot: ClassSlotInput):
     w = resolve_weight(slot.weight, c_type, settings)
     row = [day, start_time, subject, c_type, w]
     ws.update(range_name=f"A{row_num}:E{row_num}", values=[row], value_input_option="RAW")
-    return {"status": "updated", "row_num": row_num, "row": row}
+    tracker = _safe_sync_tracker(sheet, settings)
+    return {"status": "updated", "row_num": row_num, "row": row, "tracker": tracker}
 
 
 @app.delete("/api/timetable/class/{row_num}")
 def delete_timetable_class(row_num: int):
     if row_num < 2:
         raise HTTPException(status_code=400, detail="Invalid row number")
-    ws = get_sheet().worksheet("Timetable")
+    sheet = get_sheet()
+    ws = sheet.worksheet("Timetable")
     total_rows = len(ws.get_all_values())
     if row_num > total_rows:
         raise HTTPException(status_code=404, detail="Class row not found")
 
     ws.delete_rows(row_num)
-    return {"status": "deleted", "row_num": row_num}
+    tracker = _safe_sync_tracker(sheet)
+    return {"status": "deleted", "row_num": row_num, "tracker": tracker}
 
 
 # ---------- Legacy Upload Endpoint (backwards compatibility) ----------
@@ -670,4 +847,5 @@ async def upload_timetable(file: UploadFile = File(...)):
         for s in slots
     ]
     ws.append_rows(new_rows, value_input_option="RAW")
-    return {"status": "updated", "count": len(new_rows), "classes": slots}
+    tracker = _safe_sync_tracker(sheet)
+    return {"status": "updated", "count": len(new_rows), "classes": slots, "tracker": tracker}
